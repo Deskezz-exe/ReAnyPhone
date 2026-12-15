@@ -1,5 +1,7 @@
 package io.github.deskezz_exe.reanyphone.system
 
+import android.system.ErrnoException
+import android.system.Os
 import java.io.File
 import java.io.IOException
 
@@ -15,11 +17,24 @@ data class ProcEntry(
     val cpuTicks: Long,
 )
 
-/** Reads the processes of one user from /proc. Android shows an app only its own processes anyway. */
-class ProcessTable(private val proc: File = File("/proc")) {
+/**
+ * Reads the processes of one user from /proc. Android lists every process there but lets an app open
+ * only its own, so the owner of each folder is checked first: that is far cheaper than a failed read.
+ */
+class ProcessTable(
+    private val proc: File = File("/proc"),
+    /** The owner of a process folder, or null where that cannot be told. */
+    private val ownerOf: (File) -> Int? = ::folderOwner,
+) {
 
-    fun read(uid: Int): List<ProcEntry> =
-        proc.listFiles().orEmpty().mapNotNull { dir -> dir.name.toIntOrNull()?.let { read(it, dir, uid) } }
+    /** The processes of [uid]; [always] is read even when its folder belongs to root, as an app's own does. */
+    fun read(uid: Int, always: Int = -1): List<ProcEntry> =
+        proc.listFiles().orEmpty().mapNotNull { dir ->
+            val pid = dir.name.toIntOrNull() ?: return@mapNotNull null
+            val owner = ownerOf(dir)
+            if (pid != always && owner != null && owner != uid) return@mapNotNull null
+            read(pid, dir, uid)
+        }
 
     /** Whether [pid] still runs as [uid]: numbers are reused, so a stop checks before every signal. */
     fun runsAs(pid: Int, uid: Int): Boolean =
@@ -53,6 +68,15 @@ class ProcessTable(private val proc: File = File("/proc")) {
         null
     }
 }
+
+/** Android refuses even to describe the folders of other apps' processes: those are not the app's. */
+private fun folderOwner(dir: File): Int = try {
+    Os.stat(dir.path).st_uid
+} catch (_: ErrnoException) {
+    NOT_OURS
+}
+
+private const val NOT_OURS = -1
 
 /** The parts of /proc files the app needs. */
 internal object ProcParsing {

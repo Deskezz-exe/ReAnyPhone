@@ -98,6 +98,7 @@
     <string name="background_text">Агент продолжает работу, пока вы в других приложениях. Эти настройки не дают Android его остановить.</string>
     <string name="background_battery">Экономия батареи</string>
     <string name="background_battery_text">Разрешите ReAnyPhone работать в фоне без ограничений.</string>
+    <string name="background_battery_done">ReAnyPhone работает в фоне без ограничений.</string>
     <string name="background_allow">Разрешить</string>
     <string name="background_open">Открыть</string>
     <string name="background_autostart">Автозапуск</string>

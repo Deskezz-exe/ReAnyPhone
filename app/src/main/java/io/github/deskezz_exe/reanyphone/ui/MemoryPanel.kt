@@ -278,7 +278,7 @@ private fun BackgroundSteps(context: Context, background: BackgroundWork, visits
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Step(
             title = stringResource(R.string.background_battery),
-            text = stringResource(R.string.background_battery_text),
+            text = stringResource(if (battery) R.string.background_battery_done else R.string.background_battery_text),
             done = battery,
             action = if (battery) null else stringResource(R.string.background_allow),
         ) { openFirst(context, background.batteryIntents()) }

@@ -2,6 +2,7 @@ package io.github.deskezz_exe.reanyphone.system
 
 import android.app.ActivityManager
 import android.content.Context
+import android.os.Debug
 import android.os.Process
 import android.os.SystemClock
 import android.system.Os
@@ -65,7 +66,9 @@ class MemoryMonitor(context: Context, private val paths: LinuxPaths) {
     @Synchronized
     fun read(): MemorySnapshot {
         val info = ActivityManager.MemoryInfo().also(activities::getMemoryInfo)
-        val entries = table.read(uid)
+        val entries = table.read(uid, always = appPid).map {
+            if (it.pid == appPid) it.copy(memoryBytes = appMemory(it.memoryBytes)) else it
+        }
         val now = SystemClock.elapsedRealtime()
         val seconds = (now - lastTime) / 1000.0
         val previous = lastTicks.takeIf { lastTime > 0 && seconds > 0 }
@@ -97,11 +100,29 @@ class MemoryMonitor(context: Context, private val paths: LinuxPaths) {
         targets.filter { table.runsAs(it, uid) }.forEach(Process::killProcess)
     }
 
+    private var appMemoryAt = 0L
+    private var appMemoryBytes = 0L
+
+    /**
+     * The app's own memory as Android counts it, with the graphics of its screen, which /proc leaves out.
+     * Counting it walks all of the app's memory, so it is done every quarter of a minute, not on every look.
+     */
+    private fun appMemory(fromProc: Long): Long {
+        val now = SystemClock.elapsedRealtime()
+        if (appMemoryAt == 0L || now - appMemoryAt >= APP_MEMORY_EVERY_MS) {
+            val info = Debug.MemoryInfo().also(Debug::getMemoryInfo)
+            appMemoryBytes = info.totalPss * 1024L
+            appMemoryAt = now
+        }
+        return maxOf(appMemoryBytes, fromProc)
+    }
+
     private fun isProot(entry: ProcEntry) = entry.argv.firstOrNull() == paths.proot.path
 
     private companion object {
         /** Below a tenth of memory free, the bar warns. */
         const val LOW_SHARE = 10
+        const val APP_MEMORY_EVERY_MS = 15_000L
         const val STOP_CHECKS = 15
         const val STOP_CHECK_MS = 200L
     }

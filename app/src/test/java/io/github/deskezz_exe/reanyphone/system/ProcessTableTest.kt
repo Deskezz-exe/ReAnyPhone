@@ -32,7 +32,7 @@ class ProcessTableTest {
         process(proc, 200, uid = 1000, parent = 1, argv = listOf("system_server"), rssKb = 9, pssKb = 9)
         File(proc, "self").mkdirs()
 
-        val entries = ProcessTable(proc).read(10298).sortedBy { it.pid }
+        val entries = ProcessTable(proc) { null }.read(10298).sortedBy { it.pid }
 
         assertEquals(listOf(100, 101), entries.map { it.pid })
         assertEquals(200_000L * 1024, entries[0].memoryBytes)
@@ -43,10 +43,21 @@ class ProcessTableTest {
     }
 
     @Test
+    fun `skips folders of other owners without reading them, except the one asked for`() {
+        val proc = folder.newFolder("proc")
+        process(proc, 100, uid = 10298, parent = 1, argv = listOf("app"), rssKb = 1, pssKb = null)
+        process(proc, 101, uid = 10298, parent = 100, argv = listOf("sleep"), rssKb = 1, pssKb = null)
+        val owners = mapOf("100" to 0, "101" to 10298)
+        val entries = ProcessTable(proc) { owners[it.name] }.read(10298, always = 100)
+        assertEquals(listOf(100, 101), entries.map { it.pid }.sorted())
+        assertEquals(listOf(101), ProcessTable(proc) { owners[it.name] }.read(10298).map { it.pid })
+    }
+
+    @Test
     fun `knows whether a number still belongs to the user`() {
         val proc = folder.newFolder("proc")
         process(proc, 100, uid = 10298, parent = 1, argv = listOf("app"), rssKb = 1, pssKb = null)
-        val table = ProcessTable(proc)
+        val table = ProcessTable(proc) { null }
         assertTrue(table.runsAs(100, 10298))
         assertFalse(table.runsAs(100, 10299))
         assertFalse(table.runsAs(555, 10298))

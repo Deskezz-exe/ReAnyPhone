@@ -100,6 +100,7 @@
     <string name="background_text">The agent keeps working while you use other apps. These settings keep Android from stopping it.</string>
     <string name="background_battery">Battery saving</string>
     <string name="background_battery_text">Allow ReAnyPhone to run in the background without restrictions.</string>
+    <string name="background_battery_done">ReAnyPhone runs in the background without restrictions.</string>
     <string name="background_allow">Allow</string>
     <string name="background_open">Open</string>
     <string name="background_autostart">Autostart</string>
