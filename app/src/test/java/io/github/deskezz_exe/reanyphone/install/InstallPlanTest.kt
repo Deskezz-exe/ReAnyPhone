@@ -81,13 +81,31 @@ class InstallPlanTest {
     }
 
     @Test
-    fun `an older system or another agent means installing Linux again`() {
-        val paths = paths()
-        val older = InstallPlan(manifest, Selection(Agent.OpenCode, null), paths, InstalledParts(2, setOf("base", "opencode")))
-        val otherAgent = InstallPlan(manifest, Selection(Agent.DeepSeek, null), paths, InstalledParts(3, setOf("base", "opencode")))
+    fun `an older system is installed again with every part it had`() {
+        val plan = InstallPlan(
+            manifest,
+            Selection(Agent.OpenCode, null),
+            paths(),
+            InstalledParts(2, setOf("base", "opencode", "deepseek")),
+        )
 
-        assertTrue(older.replacesLinux)
-        assertTrue(otherAgent.replacesLinux)
+        assertTrue(plan.replacesLinux)
+        assertEquals(listOf("base", "opencode", "deepseek"), plan.parts)
+        assertEquals(listOf("base", "opencode", "deepseek"), plan.tasks.filterIsInstance<InstallTask.Unpack>().map { it.part })
+    }
+
+    @Test
+    fun `another agent is added to the installed system without unpacking it again`() {
+        val installed = InstalledParts(3, setOf("base", "opencode"))
+        val plan = InstallPlan(manifest, Selection(Agent.DeepSeek, null), paths(), installed)
+
+        assertFalse(plan.replacesLinux)
+        assertEquals(listOf("base", "deepseek", "opencode"), plan.parts)
+        assertEquals(listOf("deepseek"), plan.added)
+        assertEquals(listOf("https://x/ds"), plan.tasks.filterIsInstance<InstallTask.Download>().map { it.url })
+        assertEquals(80L, plan.downloadSize)
+        val script = (plan.tasks.last() as InstallTask.Check).script
+        assertTrue(script.contains("dsh --version") && script.contains("opencode --version"))
     }
 
     @Test

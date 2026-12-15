@@ -21,11 +21,16 @@ class LinuxEnvironment(private val paths: LinuxPaths) {
     }
 
     /** Unpacks [archive] (tar.gz) over what is already in the side folder. */
-    suspend fun unpackIntoReplacement(archive: File, onEntry: (Int) -> Unit) = changes.withLock {
+    suspend fun unpackIntoReplacement(archive: File, onEntry: (Int) -> Unit) = unpack(archive, paths.rootfsPartial, onEntry)
+
+    /** Unpacks [archive], a part with its own folders such as another agent, into the installed system. */
+    suspend fun unpackIntoInstalled(archive: File, onEntry: (Int) -> Unit) = unpack(archive, paths.rootfs, onEntry)
+
+    private suspend fun unpack(archive: File, target: File, onEntry: (Int) -> Unit) = changes.withLock {
         withContext(Dispatchers.IO) {
             archive.inputStream().use { file ->
                 GZIPInputStream(file, 64 * 1024).use { tar ->
-                    RootfsExtractor.extract(tar, paths.rootfsPartial) { done ->
+                    RootfsExtractor.extract(tar, target) { done ->
                         ensureActive()
                         onEntry(done)
                     }

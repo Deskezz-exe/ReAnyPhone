@@ -7,6 +7,7 @@ import io.github.deskezz_exe.reanyphone.linux.LinuxEnvironment
 import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
 import io.github.deskezz_exe.reanyphone.net.Http
 import io.github.deskezz_exe.reanyphone.net.HttpStatusException
+import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
 import io.github.deskezz_exe.reanyphone.setup.Selection
 import kotlinx.coroutines.CancellationException
@@ -42,10 +43,11 @@ class Installer(
 
     fun plan(selection: Selection) = InstallPlan(manifest, selection, paths, GuestSetup.installed(paths))
 
-    /** True if [selection] can be used without installing anything. */
-    fun isInstalled(selection: Selection): Boolean {
-        val plan = plan(selection)
-        return !plan.replacesLinux && plan.tasks.none { it is InstallTask.Download }
+    /** Agents ready to start: unpacked into a system of this version. */
+    fun installedAgents(): Set<Agent> {
+        val installed = GuestSetup.installed(paths) ?: return emptySet()
+        if (installed.version != manifest.version) return emptySet()
+        return Agent.entries.filterTo(mutableSetOf()) { it.part in installed.parts }
     }
 
     /** Bytes of downloads that an earlier, interrupted attempt left behind. */
@@ -107,18 +109,24 @@ class Installer(
                             }
                         }
                         is InstallTask.Unpack -> {
-                            linux.unpackIntoReplacement(task.archive) { done ->
+                            val onEntry = { done: Int ->
                                 show { it.copy(unpacked = unpackedBefore + done, bytesPerSecond = null) }
+                            }
+                            // A part added to a working system goes straight in: it has its own folder there.
+                            if (plan.replacesLinux) {
+                                linux.unpackIntoReplacement(task.archive, onEntry)
+                            } else {
+                                linux.unpackIntoInstalled(task.archive, onEntry)
                             }
                             unpackedBefore += task.entries
                         }
                         is InstallTask.Check -> {
+                            val installed = InstalledParts(manifest.version, plan.parts.toSet())
                             if (plan.replacesLinux) {
-                                GuestSetup.writeInstalled(
-                                    paths.rootfsPartial,
-                                    InstalledParts(manifest.version, plan.parts.toSet()),
-                                )
+                                GuestSetup.writeInstalled(paths.rootfsPartial, installed)
                                 linux.finishReplacement()
+                            } else if (plan.added.isNotEmpty()) {
+                                GuestSetup.writeInstalled(paths.rootfs, installed)
                             }
                             GuestSetup.writeEnvironment(paths, selection)
                             check(task.script)

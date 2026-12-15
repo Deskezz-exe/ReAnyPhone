@@ -3,6 +3,7 @@ package io.github.deskezz_exe.reanyphone.install
 import androidx.annotation.StringRes
 import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
+import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
 import io.github.deskezz_exe.reanyphone.setup.Selection
 import java.io.File
@@ -37,25 +38,30 @@ class InstallPlan(
     paths: LinuxPaths,
     installed: InstalledParts?,
 ) {
-    /** Parts of the environment the selection needs, base first. */
+    /**
+     * Parts of the environment to have after the installation, base first: what the selection needs and
+     * whatever is installed already, such as the other agent.
+     */
     val parts: List<String> = buildList {
         add(EnvironmentManifest.BASE)
         add(selection.agent.part)
         if (selection.whisper != null) add(EnvironmentManifest.WHISPER)
+        installed?.parts.orEmpty().filter { it in manifest.parts }.sorted().forEach { if (it !in this) add(it) }
     }
 
-    /** The whole system is unpacked again unless the installed one is this version with these parts. */
+    /** The whole system is unpacked again when there is none of this version yet. */
     val replacesLinux: Boolean =
-        installed == null || installed.version != manifest.version || !installed.parts.containsAll(parts)
+        installed == null || installed.version != manifest.version || EnvironmentManifest.BASE !in installed.parts
+
+    /** Parts to download and unpack: all of them for a new system, otherwise only the missing ones. */
+    val added: List<String> = if (replacesLinux) parts else parts - installed?.parts.orEmpty()
 
     private val model = selection.whisper?.takeUnless { File(paths.whisperModels, it.file).isFile }
 
     val tasks: List<InstallTask> = buildList {
-        if (replacesLinux) {
-            parts.forEach { name ->
-                val part = manifest.part(name)
-                add(InstallTask.Download(downloadLabel(name), part.url, part.size, part.sha256, archiveOf(paths, name)))
-            }
+        added.forEach { name ->
+            val part = manifest.part(name)
+            add(InstallTask.Download(downloadLabel(name), part.url, part.size, part.sha256, archiveOf(paths, name)))
         }
         model?.let {
             add(
@@ -68,10 +74,8 @@ class InstallPlan(
                 ),
             )
         }
-        if (replacesLinux) {
-            parts.forEach { name ->
-                add(InstallTask.Unpack(unpackLabel(name), name, archiveOf(paths, name), manifest.part(name).entries))
-            }
+        added.forEach { name ->
+            add(InstallTask.Unpack(unpackLabel(name), name, archiveOf(paths, name), manifest.part(name).entries))
         }
         add(InstallTask.Check(StepLabel(R.string.step_check), checkScript()))
     }
@@ -81,7 +85,7 @@ class InstallPlan(
 
     /** Free space the installation needs: downloads, the unpacked system and some room to work. */
     val requiredSpace: Long =
-        downloadSize + (if (replacesLinux) parts.sumOf { manifest.part(it).unpackedSize } else 0L) + MARGIN
+        downloadSize + added.sumOf { manifest.part(it).unpackedSize } + MARGIN
 
     /** Archives this plan downloads; anything else in the download folder is left over. */
     val archives: Set<File> = tasks.filterIsInstance<InstallTask.Download>().map { it.target }
@@ -93,14 +97,16 @@ class InstallPlan(
     private fun downloadLabel(part: String) = when (part) {
         EnvironmentManifest.BASE -> StepLabel(R.string.step_download_base)
         EnvironmentManifest.WHISPER -> StepLabel(R.string.step_download_whisper)
-        else -> StepLabel(R.string.step_download_agent, selection.agent.title)
+        else -> StepLabel(R.string.step_download_agent, agentTitle(part))
     }
 
     private fun unpackLabel(part: String) = when (part) {
         EnvironmentManifest.BASE -> StepLabel(R.string.step_unpack_base)
         EnvironmentManifest.WHISPER -> StepLabel(R.string.step_unpack_whisper)
-        else -> StepLabel(R.string.step_unpack_agent, selection.agent.title)
+        else -> StepLabel(R.string.step_unpack_agent, agentTitle(part))
     }
+
+    private fun agentTitle(part: String) = Agent.entries.firstOrNull { it.part == part }?.title ?: part
 
     /** A program that does not start here would fail later, in the middle of the user's task. */
     private fun checkScript() = buildList {
@@ -108,8 +114,8 @@ class InstallPlan(
         add("bun --version")
         add("python3 --version")
         add("ffmpeg -hide_banner -version | head -n 1")
-        add(selection.agent.versionCommand)
-        if (selection.whisper != null) add("whisper-cli --help > /dev/null")
+        Agent.entries.filter { it.part in parts }.forEach { add(it.versionCommand) }
+        if (EnvironmentManifest.WHISPER in parts) add("whisper-cli --help > /dev/null")
     }.joinToString(" && ")
 
     private companion object {
