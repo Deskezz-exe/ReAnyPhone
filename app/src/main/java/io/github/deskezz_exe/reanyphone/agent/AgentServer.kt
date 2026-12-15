@@ -57,7 +57,7 @@ class AgentServer(
 
     private val _agent = MutableStateFlow<Agent?>(null)
 
-    /** When the current start began, by [SystemClock.elapsedRealtime]. */
+    /** When the current start began, by [SystemClock.elapsedRealtime]; 0 while no agent starts or runs. */
     @Volatile
     var startedAt = 0L
         private set
@@ -93,6 +93,7 @@ class AgentServer(
                 _state.value = AgentState.Stopped
                 _agent.value = null
             }
+            startedAt = 0L
         }
     }
 

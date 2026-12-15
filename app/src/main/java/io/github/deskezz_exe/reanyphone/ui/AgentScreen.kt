@@ -5,10 +5,12 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import android.util.Base64
 import android.view.ViewGroup
 import android.webkit.HttpAuthHandler
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -134,7 +136,11 @@ private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentStat
         }
         AgentState.Starting -> Starting(
             agent,
-            startedAt = viewModel.agentServer.startedAt,
+            // Read on every tick: the start this screen waits for may not have begun yet.
+            startedAt = {
+                val server = viewModel.agentServer
+                if (server.agent.value == agent) server.startedAt else 0L
+            },
             expectedMillis = remember(agent) { viewModel.settings.startupMillis(agent) },
         )
         AgentState.Stopped -> Message(stringResource(R.string.agent_stopped, agent.title)) {
@@ -154,7 +160,7 @@ private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentStat
  * seconds rather than drawn as a spinner alone: phones that save battery turn animations off.
  */
 @Composable
-private fun Starting(agent: Agent, startedAt: Long, expectedMillis: Long) {
+private fun Starting(agent: Agent, startedAt: () -> Long, expectedMillis: Long) {
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -162,7 +168,8 @@ private fun Starting(agent: Agent, startedAt: Long, expectedMillis: Long) {
             now = SystemClock.elapsedRealtime()
         }
     }
-    val elapsed = if (startedAt == 0L) 0L else (now - startedAt).coerceAtLeast(0)
+    val since = startedAt()
+    val elapsed = if (since == 0L) 0L else (now - since).coerceAtLeast(0)
     Message(stringResource(R.string.agent_starting, agent.title)) {
         if (expectedMillis > 0) {
             LinearProgressIndicator(
@@ -243,8 +250,31 @@ private fun AgentWeb(
             }
         }
     }
+    var closed by remember { mutableStateOf(false) }
+
+    /**
+     * Destroys the page. Its renderer, a process of its own, would otherwise stay alive with a few hundred
+     * megabytes after the last page is gone.
+     */
+    fun close() {
+        if (closed) return
+        closed = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) webView.webViewRenderProcess?.terminate()
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.destroy()
+    }
+
     // The client changes with the login, which is new every time the agent starts.
     webView.webViewClient = object : WebViewClient() {
+        /** Android may end the renderer to free memory; the page then opens again instead of the app crashing. */
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            if (!closed) {
+                close()
+                onClosed()
+            }
+            return true
+        }
+
         override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String?) {
             if (login != null && host in LOCAL_HOSTS) handler.proceed(login.user, login.password) else handler.cancel()
         }
@@ -260,7 +290,6 @@ private fun AgentWeb(
         }
     }
     LaunchedEffect(url, login) { webView.loadUrl(pageUrl(url, login)) }
-    var closed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LifecycleStartEffect(webView, closeInBackground) {
         if (!closed) {
@@ -271,9 +300,7 @@ private fun AgentWeb(
         val closing = if (closeInBackground) {
             scope.launch(start = CoroutineStart.LAZY) {
                 delay(CLOSE_IN_BACKGROUND_MS)
-                (webView.parent as? ViewGroup)?.removeView(webView)
-                webView.destroy()
-                closed = true
+                close()
                 onClosed()
             }
         } else {
@@ -291,8 +318,9 @@ private fun AgentWeb(
     DisposableEffect(webView) {
         onDispose {
             if (!closed) {
+                // Timers are paused for every page of the app at once; the next page needs them.
                 webView.resumeTimers()
-                webView.destroy()
+                close()
             }
         }
     }
