@@ -1,7 +1,6 @@
 package io.github.deskezz_exe.reanyphone.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -74,7 +72,7 @@ fun SetupScreen(viewModel: AppViewModel, onExit: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.logo_full), contentDescription = null, Modifier.size(56.dp))
+                LogoTile(56.dp)
                 Spacer(Modifier.size(12.dp))
                 Text("ReAnyPhone", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             }
