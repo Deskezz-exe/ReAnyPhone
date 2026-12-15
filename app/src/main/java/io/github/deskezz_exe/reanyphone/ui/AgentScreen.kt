@@ -5,6 +5,8 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.util.Base64
+import android.view.ViewGroup
 import android.webkit.HttpAuthHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -14,7 +16,6 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,7 +43,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -90,7 +91,7 @@ private fun Message(title: String, content: @Composable () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Image(painterResource(R.drawable.logo_full), contentDescription = null, Modifier.size(96.dp))
+            LogoTile(96.dp)
             Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             content()
         }
@@ -109,6 +110,9 @@ private fun AgentWeb(url: String, login: Login?) {
     val webView = remember {
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         WebView(context).apply {
+            // AndroidView sizes views by their content; a WebView sized that way reports a zero
+            // viewport height to the page, and layouts built on vh units collapse.
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
@@ -142,7 +146,8 @@ private fun AgentWeb(url: String, login: Login?) {
             return true
         }
     }
-    LaunchedEffect(url) { webView.loadUrl(url) }
+    LaunchedEffect(url, login) { webView.loadUrl(pageUrl(url, login)) }
+    DisposableEffect(webView) { onDispose { webView.destroy() } }
     BackHandler {
         if (webView.canGoBack()) webView.goBack() else activity?.moveTaskToBack(true)
     }
@@ -165,3 +170,13 @@ private class FileRequests {
 }
 
 private val LOCAL_HOSTS = setOf("127.0.0.1", "localhost")
+
+/**
+ * The OpenCode page sends its own requests and ignores the browser login, so the password goes in
+ * `auth_token`, which the page reads once and removes from the address.
+ */
+private fun pageUrl(url: String, login: Login?): String {
+    if (login == null) return url
+    val token = Base64.encodeToString("${login.user}:${login.password}".toByteArray(), Base64.NO_WRAP)
+    return Uri.parse(url).buildUpon().appendQueryParameter("auth_token", token).build().toString()
+}
