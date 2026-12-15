@@ -59,7 +59,9 @@ class AgentService : Service() {
             notification(selection.agent.title),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
         )
-        if (server == null) {
+        // A restart picks up changed settings, such as access to the phone's files.
+        if (intent?.action == ACTION_RESTART) server?.cancel()
+        if (server?.isActive != true) {
             if (!wakeLock.isHeld) wakeLock.acquire()
             server = scope.launch {
                 app.agentServer.run(selection)
@@ -112,10 +114,17 @@ class AgentService : Service() {
         private const val CHANNEL = "agent"
         private const val NOTIFICATION_ID = 10
         private const val ACTION_STOP = "stop"
+        private const val ACTION_RESTART = "restart"
 
         /** Starts the agent if it is not running. Call while the app is visible. */
         fun start(context: Context) =
             ContextCompat.startForegroundService(context, Intent(context, AgentService::class.java))
+
+        /** Stops the running agent and starts it again with the current settings. Call while the app is visible. */
+        fun restart(context: Context) = ContextCompat.startForegroundService(
+            context,
+            Intent(context, AgentService::class.java).setAction(ACTION_RESTART),
+        )
 
         fun stop(context: Context) {
             context.startService(Intent(context, AgentService::class.java).setAction(ACTION_STOP))

@@ -6,6 +6,7 @@ import io.github.deskezz_exe.reanyphone.install.GuestSetup
 import io.github.deskezz_exe.reanyphone.linux.LinuxEnvironment
 import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
 import io.github.deskezz_exe.reanyphone.setup.Agent
+import io.github.deskezz_exe.reanyphone.setup.PhoneFiles
 import io.github.deskezz_exe.reanyphone.setup.Selection
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,7 @@ sealed interface AgentState {
 class AgentServer(
     private val paths: LinuxPaths,
     private val linux: LinuxEnvironment,
+    private val phoneFiles: PhoneFiles,
     private val rules: () -> String,
 ) {
     private val _state = MutableStateFlow<AgentState>(AgentState.Stopped)
@@ -87,12 +89,17 @@ class AgentServer(
             DSH_URL.find(line)?.let { printedUrl.complete(it.groupValues[1]) }
         }
         try {
-            prepare(selection)
+            val bindings = phoneFiles.bindings()
+            prepare(selection, phoneFiles = bindings.isNotEmpty())
             val port = freePort()
             val password = newPassword()
             coroutineScope {
                 val process = launch {
-                    val code = linux.run(script(selection.agent, port, password), onLine = ::remember)
+                    val code = linux.run(
+                        script(selection.agent, port, password),
+                        extraBindings = bindings,
+                        onLine = ::remember,
+                    )
                     remember("exit code $code")
                 }
                 val ready = launch {
@@ -122,18 +129,24 @@ class AgentServer(
         return synchronized(log) { log.joinToString("\n") }
     }
 
-    private suspend fun prepare(selection: Selection) = withContext(Dispatchers.IO) {
+    private suspend fun prepare(selection: Selection, phoneFiles: Boolean) = withContext(Dispatchers.IO) {
         val workspace = File(paths.userHome, LinuxPaths.GUEST_WORKSPACE.removePrefix("${LinuxPaths.GUEST_HOME}/"))
         workspace.mkdirs()
-        File(workspace, "AGENTS.md").writeText(rules())
+        val phoneRules = if (phoneFiles) PHONE_FILES_ON else PHONE_FILES_OFF
+        File(workspace, "AGENTS.md").writeText(rules().trimEnd() + "\n\n" + phoneRules)
         GuestSetup.writeEnvironment(paths, selection)
-        if (selection.agent == Agent.OpenCode) {
-            val settings = File(paths.userHome, ".config/opencode/opencode.jsonc")
-            if (!settings.exists()) {
-                settings.parentFile?.mkdirs()
-                settings.writeText(OPENCODE_SETTINGS)
-            }
+        when (selection.agent) {
+            Agent.OpenCode -> writeOnce(".config/opencode/opencode.jsonc", OPENCODE_SETTINGS)
+            Agent.DeepSeek -> writeOnce(".dsh/cordis.patch.yml", DSH_SETTINGS)
         }
+    }
+
+    /** Writes the agent's settings the first time; after that they are the user's to change. */
+    private fun writeOnce(pathInHome: String, text: String) {
+        val file = File(paths.userHome, pathInHome)
+        if (file.exists()) return
+        file.parentFile?.mkdirs()
+        file.writeText(text)
     }
 
     private fun script(agent: Agent, port: Int, password: String) = when (agent) {
@@ -192,6 +205,35 @@ class AgentServer(
 
         /** DeepSeek Harness prints its address with a one-time sign-in token: `dsh web: http://…`. */
         val DSH_URL = Regex("""dsh web:\s*(https?://\S+)""")
+
+        val PHONE_FILES_ON = """
+            # The phone's files
+
+            The user let you see the phone's shared storage: it is at `${LinuxPaths.GUEST_PHONE}` (Download, DCIM,
+            Movies, Pictures, Music, Documents and the folders of other apps). These are the user's own files:
+            read them freely, but change, move or delete them only when the user asks. Work on copies in
+            `${LinuxPaths.GUEST_WORKSPACE}`, and save results the user wants on the phone into
+            `${LinuxPaths.GUEST_PHONE}/Download` unless the user names another folder.
+        """.trimIndent() + "\n"
+
+        val PHONE_FILES_OFF = """
+            # The phone's files
+
+            You do not see the phone's own files (Download, DCIM, Movies…). If the user asks for them, tell them to
+            turn on "Phone files" at the top of the app, or to attach the files to the chat.
+        """.trimIndent() + "\n"
+
+        /**
+         * DeepSeek Harness stops a shell command after 60 seconds, too short for video on a phone. A command may
+         * now take 10 minutes, or up to an hour when the agent asks for it.
+         */
+        val DSH_SETTINGS = """
+            # Written by ReAnyPhone. Your own changes are kept.
+            - id: bash-sandbox
+              config:
+                timeoutMs: 600000
+                maxTimeoutMs: 3600000
+        """.trimIndent() + "\n"
 
         /** The agent is locked inside the app's Linux, so it may do anything there without asking. */
         val OPENCODE_SETTINGS = """

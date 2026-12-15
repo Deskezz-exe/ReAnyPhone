@@ -35,6 +35,9 @@ class LinuxPaths(val nativeLibraryDir: File, val home: File, val userHome: File)
         const val GUEST_HOME = "/root"
         const val GUEST_WORKSPACE = "$GUEST_HOME/workspace"
         const val GUEST_CONFIG = "/etc/reanyphone"
+        /** Where the phone's shared storage shows inside, when the user lets the agent see it. */
+        @Suppress("SdCardPath") // A path inside the guest, where Linux programs expect it.
+        const val GUEST_PHONE = "/sdcard"
         const val GUEST_WHISPER_MODELS = "$GUEST_HOME/.local/share/whisper"
 
         fun of(context: Context) = LinuxPaths(

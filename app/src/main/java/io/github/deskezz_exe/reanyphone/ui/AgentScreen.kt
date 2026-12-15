@@ -3,6 +3,7 @@ package io.github.deskezz_exe.reanyphone.ui
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Base64
@@ -16,51 +17,146 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.deskezz_exe.reanyphone.BuildConfig
 import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.agent.AgentState
 import io.github.deskezz_exe.reanyphone.agent.Login
+import io.github.deskezz_exe.reanyphone.setup.PhoneFiles
 import io.github.deskezz_exe.reanyphone.setup.Selection
 
-/** The agent's own web interface, served from inside the phone's Linux. */
+/** The agent's own web interface, served from inside the phone's Linux, under a bar with its settings. */
 @Composable
 fun AgentScreen(viewModel: AppViewModel, selection: Selection) {
     val state by viewModel.agentServer.state.collectAsState()
     LaunchedEffect(Unit) {
         if (viewModel.agentServer.state.value == AgentState.Stopped) viewModel.startAgent()
     }
+    LifecycleResumeEffect(Unit) {
+        viewModel.applyPhoneFiles()
+        onPauseOrDispose {}
+    }
+    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+        TopBar(viewModel, selection)
+        Box(Modifier.fillMaxWidth().weight(1f)) { AgentContent(viewModel, selection, state) }
+    }
+}
+
+@Composable
+private fun TopBar(viewModel: AppViewModel, selection: Selection) {
+    val context = LocalContext.current
+    val phoneFilesOn by viewModel.phoneFilesOn.collectAsState()
+    var asking by remember { mutableStateOf(false) }
+    val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        viewModel.applyPhoneFiles()
+    }
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        LogoTile(28.dp)
+        Text(
+            selection.agent.title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Row(
+            Modifier.toggleable(phoneFilesOn, role = Role.Switch) { on ->
+                if (on) asking = true else viewModel.setPhoneFiles(false)
+            }.padding(start = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.phone_files), style = MaterialTheme.typography.labelLarge)
+            Switch(checked = phoneFilesOn, onCheckedChange = null)
+        }
+    }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(stringResource(R.string.phone_files_title)) },
+            text = {
+                val hint = if (viewModel.phoneFilesAllowedByAndroid) "" else "\n\n" + stringResource(R.string.phone_files_permission)
+                Text(stringResource(R.string.phone_files_text) + hint)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    asking = false
+                    viewModel.setPhoneFiles(true)
+                    if (!viewModel.phoneFilesAllowedByAndroid) {
+                        if (PhoneFiles.USES_SETTINGS_PAGE) {
+                            openFirst(context, viewModel.phoneFilesPermissionIntents())
+                        } else {
+                            legacyPermission.launch(PhoneFiles.LEGACY_PERMISSION)
+                        }
+                    }
+                }) { Text(stringResource(R.string.phone_files_allow)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { asking = false }) { Text(stringResource(R.string.phone_files_cancel)) }
+            },
+        )
+    }
+}
+
+/** Opens the first of [intents] the device has a screen for. */
+private fun openFirst(context: Context, intents: List<Intent>) {
+    for (intent in intents) {
+        try {
+            context.startActivity(intent)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Try the next one.
+        }
+    }
+}
+
+@Composable
+private fun AgentContent(viewModel: AppViewModel, selection: Selection, state: AgentState) {
     when (val s = state) {
         is AgentState.Ready -> AgentWeb(s.url, s.login)
         AgentState.Starting -> Message(stringResource(R.string.agent_starting, selection.agent.title)) {
@@ -85,7 +181,7 @@ fun AgentScreen(viewModel: AppViewModel, selection: Selection) {
 
 @Composable
 private fun Message(title: String, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -151,7 +247,7 @@ private fun AgentWeb(url: String, login: Login?) {
     BackHandler {
         if (webView.canGoBack()) webView.goBack() else activity?.moveTaskToBack(true)
     }
-    AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize().systemBarsPadding().imePadding())
+    AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
 }
 
 /** The page's pending request for files; the picker answers it. */

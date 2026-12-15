@@ -52,12 +52,13 @@ class LinuxEnvironment(private val paths: LinuxPaths) {
         }
     }
 
-    /** Runs [script] with bash inside Debian and returns its exit code. */
+    /** Runs [script] with bash inside Debian and returns its exit code. See [ProotCommand.shell]. */
     suspend fun run(
         script: String,
         extraEnvironment: Map<String, String> = emptyMap(),
+        extraBindings: List<String> = emptyList(),
         onLine: (String) -> Unit,
-    ): Int = start(command.shell(script, extraEnvironment), onLine)
+    ): Int = start(command.shell(script, extraEnvironment, extraBindings = extraBindings), onLine)
 
     private suspend fun start(spec: CommandSpec, onLine: (String) -> Unit): Int {
         withContext(Dispatchers.IO) {

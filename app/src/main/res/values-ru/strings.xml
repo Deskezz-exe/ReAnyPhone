@@ -66,4 +66,11 @@
     <string name="duration_seconds">%1$d с</string>
     <string name="duration_minutes">%1$d мин</string>
     <string name="duration_hours">%1$d ч %2$d мин</string>
+
+    <string name="phone_files">Файлы телефона</string>
+    <string name="phone_files_title">Открыть агенту файлы телефона?</string>
+    <string name="phone_files_text">Агент увидит Download, DCIM, Movies, Pictures и другие общие папки — по пути /sdcard. Читает он их свободно, а меняет или удаляет только по вашей просьбе. Агент перезапустится, чтобы увидеть изменения; чаты сохранятся.</string>
+    <string name="phone_files_permission">Сейчас Android попросит включить для ReAnyPhone «Доступ ко всем файлам». Включите его и вернитесь в приложение.</string>
+    <string name="phone_files_allow">Разрешить</string>
+    <string name="phone_files_cancel">Отмена</string>
 </resources>

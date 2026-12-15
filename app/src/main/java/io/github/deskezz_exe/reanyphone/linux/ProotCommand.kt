@@ -16,11 +16,15 @@ class ProotCommand(
     private val procFiles: ProcFiles = ProcFiles(paths.proc, Runtime.getRuntime().availableProcessors()),
 ) {
 
-    /** Runs [script] with bash as the (emulated) root user inside Debian, in [rootfs]. */
+    /**
+     * Runs [script] with bash as the (emulated) root user inside Debian, in [rootfs]. [extraBindings] are
+     * more `host:guest` folders to show inside, such as the phone's shared storage.
+     */
     fun shell(
         script: String,
         extraEnvironment: Map<String, String> = emptyMap(),
         rootfs: File = paths.rootfs,
+        extraBindings: List<String> = emptyList(),
     ): CommandSpec {
         val args = buildList {
             add(paths.proot.path)
@@ -37,6 +41,7 @@ class ProotCommand(
             procFiles.bindings().forEach { add("--bind=$it") }
             add("--bind=${File(rootfs, "tmp").path}:/dev/shm")
             add("--bind=${paths.userHome.path}:${LinuxPaths.GUEST_HOME}")
+            extraBindings.forEach { add("--bind=$it") }
             // Start from an empty environment: Android's variables make no sense to the guest.
             add("/usr/bin/env")
             add("-i")

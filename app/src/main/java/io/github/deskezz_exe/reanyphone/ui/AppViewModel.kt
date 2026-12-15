@@ -1,6 +1,8 @@
 package io.github.deskezz_exe.reanyphone.ui
 
 import android.app.Application
+import android.content.Intent
+import android.os.Build
 import android.os.storage.StorageManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -80,4 +82,34 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun startAgent() = AgentService.start(app)
+
+    private val phoneFiles = app.phoneFiles
+    private val _phoneFilesOn = MutableStateFlow(phoneFiles.enabled)
+
+    /** Whether the agent sees the phone's files: the user wants it and Android allows it. */
+    val phoneFilesOn: StateFlow<Boolean> = _phoneFilesOn
+
+    val phoneFilesAllowedByAndroid: Boolean get() = phoneFiles.allowedByAndroid
+
+    /** The system pages that give the permission, or nothing where Android asks in a dialog instead. */
+    fun phoneFilesPermissionIntents(): List<Intent> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            listOf(phoneFiles.permissionIntent(), phoneFiles.permissionListIntent())
+        } else {
+            emptyList()
+        }
+
+    /** Turns the agent's access to the phone's files on or off; the agent restarts to see the change. */
+    fun setPhoneFiles(on: Boolean) {
+        phoneFiles.setWanted(on)
+        applyPhoneFiles()
+    }
+
+    /** Called when the app comes back, for example from the system page where the user gave the permission. */
+    fun applyPhoneFiles() {
+        val now = phoneFiles.enabled
+        if (now == _phoneFilesOn.value) return
+        _phoneFilesOn.value = now
+        AgentService.restart(app)
+    }
 }

@@ -68,4 +68,11 @@
     <string name="duration_seconds">%1$d s</string>
     <string name="duration_minutes">%1$d min</string>
     <string name="duration_hours">%1$d h %2$d min</string>
+
+    <string name="phone_files">Phone files</string>
+    <string name="phone_files_title">Let the agent see the phone\'s files?</string>
+    <string name="phone_files_text">The agent will see Download, DCIM, Movies, Pictures and the other shared folders, at /sdcard. It reads them freely and changes or deletes them only when you ask. The agent restarts to see the change; your chats stay.</string>
+    <string name="phone_files_permission">Android will now ask you to allow \"All files access\" for ReAnyPhone. Turn it on and come back.</string>
+    <string name="phone_files_allow">Allow</string>
+    <string name="phone_files_cancel">Cancel</string>
 </resources>
