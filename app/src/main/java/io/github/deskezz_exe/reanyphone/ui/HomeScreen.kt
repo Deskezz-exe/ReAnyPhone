@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ fun HomeScreen(viewModel: AppViewModel) {
     var switching by remember { mutableStateOf<Agent?>(null) }
     var installing by remember { mutableStateOf<Agent?>(null) }
     BackHandler { activity?.moveTaskToBack(true) }
+    LaunchedEffect(Unit) { viewModel.warmUp() }
 
     fun open(agent: Agent) {
         val other = running

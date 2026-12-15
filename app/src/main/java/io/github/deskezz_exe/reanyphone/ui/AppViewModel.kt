@@ -98,6 +98,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun stopAgent() = AgentService.stop(app)
 
+    /**
+     * Starts the last agent when the app opens, once per run of the app: it takes half a minute, which
+     * then passes while the user is still on the home screen. An agent the user stopped stays stopped.
+     */
+    fun warmUp() {
+        if (app.warmedUp) return
+        app.warmedUp = true
+        val agent = lastSelection?.agent ?: return
+        if (!settings.startOnOpen.value || agentServer.agent.value != null) return
+        if (agent in installer.installedAgents()) AgentService.start(app)
+    }
+
     /** Installs [agent] next to what is installed already; its page opens when it is ready. */
     fun installAgent(agent: Agent) = install(Selection(agent, lastSelection?.whisper))
 

@@ -14,6 +14,8 @@ import io.github.deskezz_exe.reanyphone.system.MemoryMonitor
 
 /** Holds the parts of the app that live as long as its process: the installer and the agent. */
 class ReAnyPhoneApp : Application() {
+    /** Whether the last agent was started on opening; once per run of the app. */
+    var warmedUp = false
     val paths by lazy { LinuxPaths.of(this) }
     val linux by lazy { LinuxEnvironment(paths) }
     val selections by lazy { SelectionStore(this) }
@@ -23,6 +25,12 @@ class ReAnyPhoneApp : Application() {
     val memoryMonitor by lazy { MemoryMonitor(this, paths) }
     val backgroundWork by lazy { BackgroundWork(this) }
     val agentServer by lazy {
-        AgentServer(paths, linux, phoneFiles) { assets.open("project-rules.md").bufferedReader().use { it.readText() } }
+        AgentServer(
+            paths,
+            linux,
+            phoneFiles,
+            rules = { assets.open("project-rules.md").bufferedReader().use { it.readText() } },
+            onStarted = settings::setStartupMillis,
+        )
     }
 }

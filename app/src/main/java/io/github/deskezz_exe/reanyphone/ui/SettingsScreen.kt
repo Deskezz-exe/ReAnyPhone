@@ -48,6 +48,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
     val context = LocalContext.current
     val phoneFilesOn by viewModel.phoneFilesOn.collectAsState()
     val lightPage by viewModel.settings.lightAgentPage.collectAsState()
+    val startOnOpen by viewModel.settings.startOnOpen.collectAsState()
     var asking by remember { mutableStateOf(false) }
     val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         viewModel.applyPhoneFiles()
@@ -78,6 +79,12 @@ fun SettingsScreen(viewModel: AppViewModel) {
                     text = stringResource(R.string.settings_phone_files_text),
                     checked = phoneFilesOn,
                 ) { on -> if (on) asking = true else viewModel.setPhoneFiles(false) }
+                SwitchRow(
+                    title = stringResource(R.string.settings_start_on_open),
+                    text = stringResource(R.string.settings_start_on_open_text),
+                    checked = startOnOpen,
+                    onChange = viewModel.settings::setStartOnOpen,
+                )
                 SwitchRow(
                     title = stringResource(R.string.settings_light_page),
                     text = stringResource(R.string.settings_light_page_text),

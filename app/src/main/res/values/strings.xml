@@ -54,7 +54,6 @@
 
     <!-- Agent -->
     <string name="agent_starting">Starting %1$s…</string>
-    <string name="agent_starting_hint">The first start takes a little longer.</string>
     <string name="agent_stopped">%1$s is stopped</string>
     <string name="agent_start">Start</string>
     <string name="agent_failed">%1$s keeps stopping</string>
@@ -135,4 +134,10 @@
     <string name="settings_about">About</string>
     <string name="settings_version">ReAnyPhone %1$s · Linux environment %2$d</string>
     <string name="settings_source">Source code on GitHub</string>
+    <string name="agent_starting_elapsed">%1$d s</string>
+    <string name="agent_starting_first">The first start can take up to a minute.</string>
+    <string name="agent_starting_usual">Last time it took about %1$d s.</string>
+    <string name="agent_starting_slow">Taking longer than usual: the phone may be busy with other apps.</string>
+    <string name="settings_start_on_open">Start the agent when the app opens</string>
+    <string name="settings_start_on_open_text">The last agent you used starts right away, so it is usually ready by the time you open it. It takes memory even if you only came for the settings.</string>
 </resources>

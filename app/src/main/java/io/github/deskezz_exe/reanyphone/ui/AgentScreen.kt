@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Base64
 import android.view.ViewGroup
 import android.webkit.HttpAuthHandler
@@ -30,6 +31,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -129,14 +132,11 @@ private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentStat
                 AgentWeb(s.url, s.login, closeInBackground = light, onBack = viewModel::showHome) { generation++ }
             }
         }
-        AgentState.Starting -> Message(stringResource(R.string.agent_starting, agent.title)) {
-            CircularProgressIndicator()
-            Text(
-                stringResource(R.string.agent_starting_hint),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
+        AgentState.Starting -> Starting(
+            agent,
+            startedAt = viewModel.agentServer.startedAt,
+            expectedMillis = remember(agent) { viewModel.settings.startupMillis(agent) },
+        )
         AgentState.Stopped -> Message(stringResource(R.string.agent_stopped, agent.title)) {
             Button(onClick = viewModel::startAgent) { Text(stringResource(R.string.agent_start)) }
         }
@@ -146,6 +146,43 @@ private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentStat
                 Text(s.log, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
             }
         }
+    }
+}
+
+/**
+ * How long the start has taken so far and, from the last start, about how much is left. Counted in
+ * seconds rather than drawn as a spinner alone: phones that save battery turn animations off.
+ */
+@Composable
+private fun Starting(agent: Agent, startedAt: Long, expectedMillis: Long) {
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(TICK_MS)
+            now = SystemClock.elapsedRealtime()
+        }
+    }
+    val elapsed = if (startedAt == 0L) 0L else (now - startedAt).coerceAtLeast(0)
+    Message(stringResource(R.string.agent_starting, agent.title)) {
+        if (expectedMillis > 0) {
+            LinearProgressIndicator(
+                progress = { (elapsed.toFloat() / expectedMillis).coerceAtMost(MAX_SHOWN_PROGRESS) },
+                modifier = Modifier.widthIn(max = 320.dp).fillMaxWidth(),
+            )
+        } else {
+            CircularProgressIndicator()
+        }
+        Text(
+            stringResource(R.string.agent_starting_elapsed, (elapsed / 1000).toInt()),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        val hint = when {
+            expectedMillis <= 0 -> stringResource(R.string.agent_starting_first)
+            elapsed > expectedMillis * 2 && elapsed > SLOW_MS ->
+                stringResource(R.string.agent_starting_slow)
+            else -> stringResource(R.string.agent_starting_usual, ((expectedMillis + 500) / 1000).toInt())
+        }
+        Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -279,6 +316,12 @@ private class FileRequests {
         callback = null
     }
 }
+
+private const val TICK_MS = 500L
+private const val SLOW_MS = 60_000L
+
+/** The bar stops short of the end until the agent answers: this start may take longer than the last. */
+private const val MAX_SHOWN_PROGRESS = 0.95f
 
 /** A page left in the background longer than this gives its memory back. */
 private const val CLOSE_IN_BACKGROUND_MS = 5 * 60 * 1000L

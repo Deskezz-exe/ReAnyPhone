@@ -1,5 +1,6 @@
 package io.github.deskezz_exe.reanyphone.agent
 
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import io.github.deskezz_exe.reanyphone.install.GuestSetup
@@ -48,11 +49,18 @@ class AgentServer(
     private val linux: LinuxEnvironment,
     private val phoneFiles: PhoneFiles,
     private val rules: () -> String,
+    /** Told how long an agent took to start, so the next start can show how far along it is. */
+    private val onStarted: (Agent, Long) -> Unit = { _, _ -> },
 ) {
     private val _state = MutableStateFlow<AgentState>(AgentState.Stopped)
     val state: StateFlow<AgentState> = _state.asStateFlow()
 
     private val _agent = MutableStateFlow<Agent?>(null)
+
+    /** When the current start began, by [SystemClock.elapsedRealtime]. */
+    @Volatile
+    var startedAt = 0L
+        private set
 
     /** The agent this server runs or last failed to run, or null while none does. */
     val agent: StateFlow<Agent?> = _agent.asStateFlow()
@@ -66,10 +74,11 @@ class AgentServer(
         _agent.value = selection.agent
         try {
             while (true) {
+                startedAt = SystemClock.elapsedRealtime()
                 _state.value = AgentState.Starting
-                val startedAt = System.nanoTime()
+                val runStartedAt = System.nanoTime()
                 val log = runOnce(selection)
-                val livedSeconds = (System.nanoTime() - startedAt) / 1_000_000_000
+                val livedSeconds = (System.nanoTime() - runStartedAt) / 1_000_000_000
                 Log.w(TAG, "The agent stopped after $livedSeconds s\n$log")
                 failures = if (livedSeconds > STABLE_SECONDS) 1 else failures + 1
                 if (failures >= MAX_FAILURES) {
@@ -125,6 +134,7 @@ class AgentServer(
                     }
                     if (state != null) {
                         _state.value = state
+                        onStarted(selection.agent, SystemClock.elapsedRealtime() - startedAt)
                     } else {
                         remember("The agent did not answer in time")
                         process.cancel()

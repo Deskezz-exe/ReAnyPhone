@@ -10,16 +10,32 @@ import kotlinx.coroutines.flow.asStateFlow
 class AppSettings(context: Context) {
     private val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val _lightAgentPage = MutableStateFlow(preferences.getBoolean(LIGHT_AGENT_PAGE, true))
+    private val _startOnOpen = MutableStateFlow(preferences.getBoolean(START_ON_OPEN, true))
 
     /** Close the agent's page after a while in the background, to give its memory back. */
     val lightAgentPage: StateFlow<Boolean> = _lightAgentPage.asStateFlow()
+
+    /** Start the last agent as soon as the app opens, so that it is ready by the time the user wants it. */
+    val startOnOpen: StateFlow<Boolean> = _startOnOpen.asStateFlow()
 
     fun setLightAgentPage(on: Boolean) {
         preferences.edit { putBoolean(LIGHT_AGENT_PAGE, on) }
         _lightAgentPage.value = on
     }
 
+    fun setStartOnOpen(on: Boolean) {
+        preferences.edit { putBoolean(START_ON_OPEN, on) }
+        _startOnOpen.value = on
+    }
+
+    /** How long [agent] took to start last time, in milliseconds, or 0 if it never has. */
+    fun startupMillis(agent: Agent): Long = preferences.getLong(STARTUP_PREFIX + agent.id, 0)
+
+    fun setStartupMillis(agent: Agent, millis: Long) = preferences.edit { putLong(STARTUP_PREFIX + agent.id, millis) }
+
     private companion object {
         const val LIGHT_AGENT_PAGE = "light_agent_page"
+        const val START_ON_OPEN = "start_on_open"
+        const val STARTUP_PREFIX = "startup_ms_"
     }
 }

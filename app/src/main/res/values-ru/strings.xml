@@ -52,7 +52,6 @@
 
     <!-- Агент -->
     <string name="agent_starting">Запускаем %1$s…</string>
-    <string name="agent_starting_hint">Первый запуск идёт чуть дольше.</string>
     <string name="agent_stopped">%1$s остановлен</string>
     <string name="agent_start">Запустить</string>
     <string name="agent_failed">%1$s всё время останавливается</string>
@@ -133,4 +132,10 @@
     <string name="settings_about">О приложении</string>
     <string name="settings_version">ReAnyPhone %1$s · Linux-окружение %2$d</string>
     <string name="settings_source">Исходный код на GitHub</string>
+    <string name="agent_starting_elapsed">%1$d с</string>
+    <string name="agent_starting_first">Первый запуск может занять до минуты.</string>
+    <string name="agent_starting_usual">В прошлый раз запуск занял около %1$d с.</string>
+    <string name="agent_starting_slow">Дольше обычного: возможно, телефон занят другими приложениями.</string>
+    <string name="settings_start_on_open">Запускать агента при открытии приложения</string>
+    <string name="settings_start_on_open_text">Последний агент запускается сразу, поэтому к моменту, когда вы его откроете, он обычно уже готов. Занимает память, даже если вы зашли только в настройки.</string>
 </resources>
