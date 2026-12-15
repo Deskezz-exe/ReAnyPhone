@@ -310,12 +310,14 @@ private fun BackgroundSteps(context: Context, background: BackgroundWork, visits
                     text = stringResource(R.string.background_children_switch),
                     done = null,
                     action = stringResource(R.string.background_open),
+                    code = background.childProcessAdbCommand,
                 ) { openFirst(context, background.developerOptionsIntents()) }
                 else -> Step(
                     title = stringResource(R.string.background_children),
                     text = stringResource(R.string.background_children_developer),
                     done = null,
                     action = stringResource(R.string.background_open),
+                    code = background.childProcessAdbCommand,
                 ) { openFirst(context, background.aboutPhoneIntents()) }
             }
         }

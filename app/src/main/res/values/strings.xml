@@ -107,8 +107,8 @@
     <string name="background_autostart_text">Turn autostart on for ReAnyPhone, so the phone does not close it in the background.</string>
     <string name="background_children">Child process limits</string>
     <string name="background_children_off">Turned off: Android will not end the agent\'s commands.</string>
-    <string name="background_children_switch">Android ends the agent\'s commands when there are many of them or they run long in the background. In Developer options, turn on "Disable child process restrictions".</string>
-    <string name="background_children_developer">Android ends the agent\'s commands when there are many of them or they run long in the background. The switch for that is in Developer options: turn them on first by tapping the build number 7 times in About phone (on Xiaomi, the OS version).</string>
+    <string name="background_children_switch">Android ends the agent\'s commands when there are many of them or they run long in the background. In Developer options, turn on “Disable child process restrictions”. Some phones, such as Xiaomi with HyperOS, have no such switch: there only a computer can turn the limit off, with this command:</string>
+    <string name="background_children_developer">Android ends the agent\'s commands when there are many of them or they run long in the background. The switch for that is in Developer options: turn them on first by tapping the build number 7 times in About phone (on Xiaomi, the OS version). Some phones, such as Xiaomi with HyperOS, have no such switch: there only a computer can turn the limit off, with this command:</string>
     <string name="background_children_adb">Android ends the agent\'s commands when there are many of them or they run long in the background. On this Android version only a computer can turn that off, with this command:</string>
     <string name="background_recents">Recent apps</string>
     <string name="background_recents_text">Swiping ReAnyPhone away in recent apps stops the agent. On many phones you can lock it there: hold its card and tap the lock.</string>
