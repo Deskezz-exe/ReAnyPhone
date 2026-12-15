@@ -12,13 +12,18 @@ import io.github.deskezz_exe.reanyphone.install.InstallPlan
 import io.github.deskezz_exe.reanyphone.install.InstallService
 import io.github.deskezz_exe.reanyphone.install.InstallState
 import io.github.deskezz_exe.reanyphone.setup.Selection
+import io.github.deskezz_exe.reanyphone.system.AppProcess
+import io.github.deskezz_exe.reanyphone.system.MemorySnapshot
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 sealed interface Screen {
     data object Loading : Screen
@@ -83,6 +88,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startAgent() = AgentService.start(app)
 
+    fun restartAgent() = AgentService.restart(app)
+
+    private val monitor = app.memoryMonitor
+    val backgroundWork = app.backgroundWork
+
+    /** The phone's memory and the app's processes, looked at every few seconds while a screen shows them. */
+    val memory: StateFlow<MemorySnapshot?> = flow {
+        while (true) {
+            emit(monitor.read())
+            delay(MEMORY_POLL_MS)
+        }
+    }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(1_000), null)
+
+    fun stopProcess(process: AppProcess) {
+        viewModelScope.launch { monitor.stop(process.family) }
+    }
+
     private val phoneFiles = app.phoneFiles
     private val _phoneFilesOn = MutableStateFlow(phoneFiles.enabled)
 
@@ -111,5 +133,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (now == _phoneFilesOn.value) return
         _phoneFilesOn.value = now
         AgentService.restart(app)
+    }
+
+    private companion object {
+        const val MEMORY_POLL_MS = 3_000L
     }
 }

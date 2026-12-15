@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.deskezz_exe.reanyphone.BuildConfig
 import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.agent.AgentState
@@ -90,30 +92,50 @@ private fun TopBar(viewModel: AppViewModel, selection: Selection) {
     val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         viewModel.applyPhoneFiles()
     }
-    Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        LogoTile(28.dp)
-        Text(
-            selection.agent.title,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+    val memory by viewModel.memory.collectAsStateWithLifecycle()
+    var optimizing by remember { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+        // On a narrow phone the logo stands for the agent's name, to leave room for the rest.
+        val compact = maxWidth < COMPACT_WIDTH
+        val wide = maxWidth >= WIDE_WIDTH
         Row(
-            Modifier.toggleable(phoneFilesOn, role = Role.Switch) { on ->
-                if (on) asking = true else viewModel.setPhoneFiles(false)
-            }.padding(start = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(stringResource(R.string.phone_files), style = MaterialTheme.typography.labelLarge)
-            Switch(checked = phoneFilesOn, onCheckedChange = null)
+            LogoTile(28.dp)
+            Text(
+                if (compact) "" else selection.agent.title,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            MemoryChip(
+                memory,
+                attention = !viewModel.backgroundWork.batteryUnrestricted,
+                showLabel = wide,
+            ) { optimizing = true }
+            Row(
+                Modifier.toggleable(phoneFilesOn, role = Role.Switch) { on ->
+                    if (on) asking = true else viewModel.setPhoneFiles(false)
+                },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.phone_files), style = MaterialTheme.typography.labelLarge)
+                Switch(checked = phoneFilesOn, onCheckedChange = null)
+            }
         }
+    }
+    if (optimizing) {
+        OptimizeSheet(
+            memory = memory,
+            background = viewModel.backgroundWork,
+            onStop = viewModel::stopProcess,
+            onRestartAgent = viewModel::restartAgent,
+            onDismiss = { optimizing = false },
+        )
     }
     if (asking) {
         AlertDialog(
@@ -144,13 +166,15 @@ private fun TopBar(viewModel: AppViewModel, selection: Selection) {
 }
 
 /** Opens the first of [intents] the device has a screen for. */
-private fun openFirst(context: Context, intents: List<Intent>) {
+internal fun openFirst(context: Context, intents: List<Intent>) {
     for (intent in intents) {
         try {
             context.startActivity(intent)
             return
         } catch (_: ActivityNotFoundException) {
             // Try the next one.
+        } catch (_: SecurityException) {
+            // Some phone makers keep their pages closed to other apps; try the next one.
         }
     }
 }
@@ -264,6 +288,9 @@ private class FileRequests {
         callback = null
     }
 }
+
+private val COMPACT_WIDTH = 480.dp
+private val WIDE_WIDTH = 720.dp
 
 private val LOCAL_HOSTS = setOf("127.0.0.1", "localhost")
 

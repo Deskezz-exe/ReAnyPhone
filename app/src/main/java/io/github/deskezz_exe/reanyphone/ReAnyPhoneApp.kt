@@ -8,6 +8,8 @@ import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
 import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
 import io.github.deskezz_exe.reanyphone.setup.PhoneFiles
 import io.github.deskezz_exe.reanyphone.setup.SelectionStore
+import io.github.deskezz_exe.reanyphone.system.BackgroundWork
+import io.github.deskezz_exe.reanyphone.system.MemoryMonitor
 
 /** Holds the parts of the app that live as long as its process: the installer and the agent. */
 class ReAnyPhoneApp : Application() {
@@ -16,6 +18,8 @@ class ReAnyPhoneApp : Application() {
     val selections by lazy { SelectionStore(this) }
     val phoneFiles by lazy { PhoneFiles(this) }
     val installer by lazy { Installer(paths, linux, EnvironmentManifest.load(this)) }
+    val memoryMonitor by lazy { MemoryMonitor(this, paths) }
+    val backgroundWork by lazy { BackgroundWork(this) }
     val agentServer by lazy {
         AgentServer(paths, linux, phoneFiles) { assets.open("project-rules.md").bufferedReader().use { it.readText() } }
     }
