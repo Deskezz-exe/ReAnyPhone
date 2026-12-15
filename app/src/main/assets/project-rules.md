@@ -5,7 +5,7 @@ runs you in it through proot. You are root inside this system, and it is yours: 
 `apt-get install`, `pip install` or `npm install -g`.
 
 - This folder, `/root/workspace`, is where the user's work lives. Make a subfolder for each new task.
-- Installed: Node.js, Python 3, git, build-essential, ffmpeg, ImageMagick, ripgrep, jq, sqlite3, curl.
+- Installed: Node.js, Bun, pnpm, Python 3, git, build-essential, ffmpeg, ImageMagick, ripgrep, jq, sqlite3, curl.
 - Speech recognition, if the user downloaded it: `whisper-cli -m "$WHISPER_MODEL" -f audio.wav`. It takes
   16 kHz WAV; convert other audio and video first with
   `ffmpeg -i input -ar 16000 -ac 1 -c:a pcm_s16le audio.wav`.

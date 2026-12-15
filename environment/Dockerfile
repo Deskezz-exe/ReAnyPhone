@@ -1,5 +1,5 @@
 # The Linux system that the app unpacks on the phone, in parts. Built for linux/arm64 only; see build.sh.
-#   base      Debian with Node.js, Python, ffmpeg and common tools; always installed
+#   base      Debian with Node.js, Bun, pnpm, Python, ffmpeg and common tools; always installed
 #   opencode  the OpenCode agent, in /opt/opencode
 #   deepseek  the DeepSeek Harness agent, in /opt/deepseek
 #   whisper   whisper.cpp speech recognition, in /opt/whisper
@@ -8,6 +8,9 @@ ARG DEBIAN_IMAGE
 FROM ${DEBIAN_IMAGE} AS base
 ARG NODE_VERSION
 ARG NODE_SHA256
+ARG BUN_VERSION
+ARG BUN_SHA256
+ARG PNPM_VERSION
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -28,6 +31,16 @@ RUN curl -fsSL --retry 5 -o /tmp/node.tar.xz \
  && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 --no-same-owner \
       --exclude='*/include' --exclude='*/share' --exclude='*.md' \
  && rm /tmp/node.tar.xz
+
+RUN curl -fsSL --retry 5 -o /tmp/bun.zip \
+      "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-aarch64.zip" \
+ && echo "${BUN_SHA256}  /tmp/bun.zip" | sha256sum --check \
+ && unzip -j /tmp/bun.zip '*/bun' -d /usr/local/bin \
+ && ln -s bun /usr/local/bin/bunx \
+ && rm /tmp/bun.zip
+
+RUN npm install -g --no-audit --no-fund "pnpm@${PNPM_VERSION}" \
+ && npm cache clean --force
 
 COPY reanyphone.sh /etc/profile.d/reanyphone.sh
 ENV BASH_ENV=/etc/profile.d/reanyphone.sh

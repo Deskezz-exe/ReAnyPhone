@@ -105,6 +105,7 @@ class InstallPlan(
     /** A program that does not start here would fail later, in the middle of the user's task. */
     private fun checkScript() = buildList {
         add("node --version")
+        add("bun --version")
         add("python3 --version")
         add("ffmpeg -hide_banner -version | head -n 1")
         add(selection.agent.versionCommand)

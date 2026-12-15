@@ -157,7 +157,6 @@ class AgentServer(
         """
         // The whole system is the agent's sandbox: Android already keeps it inside the app.
         Agent.DeepSeek -> """
-            $INSTALL_PNPM
             export DSH_PERMISSION_MODE=danger-full-access
             cd ${LinuxPaths.GUEST_WORKSPACE}
             exec dsh --profile web --no-open --host 127.0.0.1 --port $port
@@ -235,23 +234,6 @@ class AgentServer(
                 timeoutMs: 600000
                 maxTimeoutMs: 3600000
         """.trimIndent() + "\n"
-
-        /** The pnpm that DeepSeek Harness installs plugins with; it expects pnpm 11. */
-        const val PNPM_VERSION = "11.29.1"
-
-        /**
-         * DeepSeek Harness installs plugins with pnpm, which the environment lacks, so the first start brings
-         * it (about 10 s). proot only imitates hard links, and packages linked from pnpm's store that way do
-         * not load: pnpm copies them instead. Without a network, the agent still starts, only without plugins.
-         */
-        val INSTALL_PNPM = """
-            if ! command -v pnpm >/dev/null; then
-              echo "Installing pnpm $PNPM_VERSION for plugins"
-              npm install -g --no-audit --no-fund --loglevel=error pnpm@$PNPM_VERSION \
-                && pnpm config set --global package-import-method copy \
-                || echo "Could not install pnpm; plugins will not install"
-            fi
-        """.trimIndent()
 
         /** The agent is locked inside the app's Linux, so it may do anything there without asking. */
         val OPENCODE_SETTINGS = """

@@ -21,6 +21,10 @@ case "$1" in
   base)
     node --version
     npm --version
+    bun --version
+    bun -e 'console.log("bun runs")'
+    pnpm --version
+    test "$pnpm_config_package_import_method" = copy
     python3 --version
     git --version
     ffmpeg -hide_banner -version | head -n 1
