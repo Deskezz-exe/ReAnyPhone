@@ -1,38 +1,40 @@
 {
-  "version": 1,
+  "version": 2,
   "parts": {
     "base": {
-      "size": 409790689,
-      "sha256": "f36c7648efea6f015a74178e17e0eeaf42b75bae7cfb4fc8c1072e31b433263e",
-      "unpackedSize": 1138293269,
-      "entries": 21908,
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/base-1-arm64.tar.gz"
+      "size": 466681911,
+      "sha256": "344fbc12196467ae66dc587078ed35dc366dd77c5eed1bb9d298675f5bb48567",
+      "unpackedSize": 1269354521,
+      "entries": 22468,
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v2/base-2-arm64.tar.gz"
     },
     "opencode": {
-      "size": 131744681,
-      "sha256": "487b924ff01308def2a56b21f233115f86198b1036ef8e927699442eebd4051d",
+      "size": 131744672,
+      "sha256": "b3408f0b43fe706ef103d6ce10e04fc284f3ab14c81898ee5e321caca1aa9a3a",
       "unpackedSize": 267832551,
       "entries": 9,
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/opencode-1-arm64.tar.gz"
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v2/opencode-2-arm64.tar.gz"
     },
     "deepseek": {
-      "size": 227272947,
-      "sha256": "399317dbd098059320c3c7cb55ff7840fbfe39a62226b89da3cf394ea94767ce",
-      "unpackedSize": 732864070,
+      "size": 227255743,
+      "sha256": "4d68c91b300beeec569eb01c5706aafb1438b8e1ab2dc84e7f7c3b1af8f59fab",
+      "unpackedSize": 732868366,
       "entries": 48490,
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/deepseek-1-arm64.tar.gz"
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v2/deepseek-2-arm64.tar.gz"
     },
     "whisper": {
-      "size": 5671390,
-      "sha256": "10c49066b0bd4a9d9fa61e02773585b479e5a65dd9a21dadad95eec6214644b2",
+      "size": 5671372,
+      "sha256": "4af75f0461b453974495893db98f913f30173ba9380d1561bd9cc7f960a01181",
       "unpackedSize": 13702398,
       "entries": 68,
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/whisper-1-arm64.tar.gz"
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v2/whisper-2-arm64.tar.gz"
     }
   },
   "components": {
     "debian": "13.8",
     "node": "24.24.0",
+    "bun": "1.4.5",
+    "pnpm": "11.29.1",
     "opencode": "2.5.1",
     "dsh": "0.3.0-rc.2",
     "whisper.cpp": "v1.9.6"
