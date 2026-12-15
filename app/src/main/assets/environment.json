@@ -2,32 +2,39 @@
   "version": 1,
   "parts": {
     "base": {
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/base-1-arm64.tar.gz",
-      "size": 450000000,
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "unpackedSize": 1300000000,
-      "entries": 40000
+      "size": 409790689,
+      "sha256": "f36c7648efea6f015a74178e17e0eeaf42b75bae7cfb4fc8c1072e31b433263e",
+      "unpackedSize": 1138293269,
+      "entries": 21908,
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/base-1-arm64.tar.gz"
     },
     "opencode": {
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/opencode-1-arm64.tar.gz",
-      "size": 90000000,
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "unpackedSize": 270000000,
-      "entries": 50
+      "size": 131744681,
+      "sha256": "487b924ff01308def2a56b21f233115f86198b1036ef8e927699442eebd4051d",
+      "unpackedSize": 267832551,
+      "entries": 9,
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/opencode-1-arm64.tar.gz"
     },
     "deepseek": {
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/deepseek-1-arm64.tar.gz",
-      "size": 150000000,
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "unpackedSize": 550000000,
-      "entries": 30000
+      "size": 227272947,
+      "sha256": "399317dbd098059320c3c7cb55ff7840fbfe39a62226b89da3cf394ea94767ce",
+      "unpackedSize": 732864070,
+      "entries": 48490,
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/deepseek-1-arm64.tar.gz"
     },
     "whisper": {
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/whisper-1-arm64.tar.gz",
-      "size": 10000000,
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "unpackedSize": 30000000,
-      "entries": 100
+      "size": 5671390,
+      "sha256": "10c49066b0bd4a9d9fa61e02773585b479e5a65dd9a21dadad95eec6214644b2",
+      "unpackedSize": 13702398,
+      "entries": 68,
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v1/whisper-1-arm64.tar.gz"
     }
+  },
+  "components": {
+    "debian": "13.8",
+    "node": "24.24.0",
+    "opencode": "2.5.1",
+    "dsh": "0.3.0-rc.2",
+    "whisper.cpp": "v1.9.6"
   }
 }
