@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">ReAnyPhone</string>
+
+    <!-- First launch -->
+    <string name="setup_title">Your AI agent, right on this device</string>
+    <string name="setup_subtitle">Pick the agent that will work here. It can edit video, make pictures, write code and text: anything this device can handle.</string>
+    <string name="setup_agent">Agent</string>
+    <string name="agent_opencode_description">Open-source agent that works with models from many providers.</string>
+    <string name="agent_deepseek_description">DeepSeek Harness, the official agent from DeepSeek.</string>
+    <string name="whisper_switch">Download the Whisper speech recognition model</string>
+    <string name="whisper_description">Lets the agent turn speech in audio and video into text, without the internet. Bigger models understand better but work slower.</string>
+    <string name="whisper_quality_tiny">fastest</string>
+    <string name="whisper_quality_base">fast</string>
+    <string name="whisper_quality_small">balanced</string>
+    <string name="whisper_quality_large">most accurate</string>
+    <string name="setup_always">Always downloaded: Debian Linux with Node.js, Python, ffmpeg, ImageMagick and the other tools the agent works with, %1$s.</string>
+    <string name="setup_total">To download: %1$s</string>
+    <string name="setup_space">Needs about %1$s of free space</string>
+    <string name="setup_no_space">Not enough free space: %1$s needed, %2$s free</string>
+    <string name="setup_pick_agent">Pick an agent to continue</string>
+    <string name="button_exit">Exit</string>
+    <string name="button_install">Install</string>
+
+    <!-- Installation -->
+    <string name="install_title">Installing</string>
+    <string name="install_preparing">Getting ready…</string>
+    <string name="install_amount">%1$s of %2$s</string>
+    <string name="install_speed">%1$s/s</string>
+    <string name="install_time_left">about %1$s left</string>
+    <string name="install_waiting_for_network">Waiting for the network…</string>
+    <string name="install_background">You can leave the app: the installation goes on in the background.</string>
+    <string name="install_cancel">Cancel</string>
+    <string name="install_retry">Try again</string>
+    <string name="install_back">Back</string>
+    <string name="install_failed_title">Installation stopped</string>
+    <string name="install_failed_no_space">There is not enough free space. Free some space and try again.</string>
+    <string name="install_failed_corrupt">A downloaded file was damaged. It has been deleted, try again.</string>
+    <string name="install_failed_unavailable">The server does not give out the file. Try again later.</string>
+    <string name="install_failed_tools">The installed programs do not start on this device.</string>
+    <string name="install_failed_unknown">Something went wrong.</string>
+    <string name="install_details">Details</string>
+    <string name="step_download_base">Download Debian Linux and tools</string>
+    <string name="step_download_agent">Download %1$s</string>
+    <string name="step_download_whisper">Download whisper.cpp</string>
+    <string name="step_download_model">Download the Whisper %1$s model</string>
+    <string name="step_unpack_base">Unpack Linux</string>
+    <string name="step_unpack_agent">Install %1$s</string>
+    <string name="step_unpack_whisper">Install whisper.cpp</string>
+    <string name="step_check">Check that everything starts</string>
+    <string name="install_channel">Installation</string>
+    <string name="install_notification_title">Installing ReAnyPhone</string>
+    <string name="install_done_title">ReAnyPhone is installed</string>
+
+    <!-- Agent -->
+    <string name="agent_starting">Starting %1$s…</string>
+    <string name="agent_starting_hint">The first start takes a little longer.</string>
+    <string name="agent_stopped">%1$s is stopped</string>
+    <string name="agent_start">Start</string>
+    <string name="agent_failed">%1$s keeps stopping</string>
+    <string name="agent_restart">Restart</string>
+    <string name="agent_channel">Agent</string>
+    <string name="agent_notification_title">%1$s is running</string>
+    <string name="agent_notification_text">Keeps working while you use other apps.</string>
+    <string name="agent_stop">Stop</string>
+
+    <!-- Durations -->
+    <string name="duration_seconds">%1$d s</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d h %2$d min</string>
+</resources>

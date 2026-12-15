@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- arm64-v8a only by design: the Linux environment and native helpers exist for arm64 only. -->
+    <issue id="ChromeOsAbiSupport" severity="ignore" />
+</lint>

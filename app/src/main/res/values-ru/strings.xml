@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Первый запуск -->
+    <string name="setup_title">Ваш AI-агент прямо на этом устройстве</string>
+    <string name="setup_subtitle">Выберите агента, который будет здесь работать. Он монтирует видео, делает картинки, пишет код и тексты — всё, что потянет устройство.</string>
+    <string name="setup_agent">Агент</string>
+    <string name="agent_opencode_description">Агент с открытым кодом, работает с моделями многих провайдеров.</string>
+    <string name="agent_deepseek_description">DeepSeek Harness — официальный агент от DeepSeek.</string>
+    <string name="whisper_switch">Скачать модель распознавания речи Whisper</string>
+    <string name="whisper_description">Агент сможет переводить речь из аудио и видео в текст без интернета. Большие модели понимают лучше, но работают медленнее.</string>
+    <string name="whisper_quality_tiny">самая быстрая</string>
+    <string name="whisper_quality_base">быстрая</string>
+    <string name="whisper_quality_small">сбалансированная</string>
+    <string name="whisper_quality_large">самая точная</string>
+    <string name="setup_always">Скачивается всегда: Debian Linux с Node.js, Python, ffmpeg, ImageMagick и другими инструментами для работы агента, %1$s.</string>
+    <string name="setup_total">К скачиванию: %1$s</string>
+    <string name="setup_space">Нужно около %1$s свободного места</string>
+    <string name="setup_no_space">Не хватает места: нужно %1$s, свободно %2$s</string>
+    <string name="setup_pick_agent">Выберите агента, чтобы продолжить</string>
+    <string name="button_exit">Выйти</string>
+    <string name="button_install">Установить</string>
+
+    <!-- Установка -->
+    <string name="install_title">Установка</string>
+    <string name="install_preparing">Подготовка…</string>
+    <string name="install_amount">%1$s из %2$s</string>
+    <string name="install_speed">%1$s/с</string>
+    <string name="install_time_left">осталось около %1$s</string>
+    <string name="install_waiting_for_network">Ждём сеть…</string>
+    <string name="install_background">Можно выйти из приложения: установка продолжится в фоне.</string>
+    <string name="install_cancel">Отменить</string>
+    <string name="install_retry">Повторить</string>
+    <string name="install_back">Назад</string>
+    <string name="install_failed_title">Установка остановилась</string>
+    <string name="install_failed_no_space">Не хватает свободного места. Освободите место и повторите.</string>
+    <string name="install_failed_corrupt">Скачанный файл оказался повреждён. Он удалён, повторите установку.</string>
+    <string name="install_failed_unavailable">Сервер не отдаёт файл. Попробуйте позже.</string>
+    <string name="install_failed_tools">Установленные программы не запускаются на этом устройстве.</string>
+    <string name="install_failed_unknown">Что-то пошло не так.</string>
+    <string name="install_details">Подробности</string>
+    <string name="step_download_base">Скачать Debian Linux и инструменты</string>
+    <string name="step_download_agent">Скачать %1$s</string>
+    <string name="step_download_whisper">Скачать whisper.cpp</string>
+    <string name="step_download_model">Скачать модель Whisper %1$s</string>
+    <string name="step_unpack_base">Распаковать Linux</string>
+    <string name="step_unpack_agent">Установить %1$s</string>
+    <string name="step_unpack_whisper">Установить whisper.cpp</string>
+    <string name="step_check">Проверить, что всё запускается</string>
+    <string name="install_channel">Установка</string>
+    <string name="install_notification_title">Установка ReAnyPhone</string>
+    <string name="install_done_title">ReAnyPhone установлен</string>
+
+    <!-- Агент -->
+    <string name="agent_starting">Запускаем %1$s…</string>
+    <string name="agent_starting_hint">Первый запуск идёт чуть дольше.</string>
+    <string name="agent_stopped">%1$s остановлен</string>
+    <string name="agent_start">Запустить</string>
+    <string name="agent_failed">%1$s всё время останавливается</string>
+    <string name="agent_restart">Перезапустить</string>
+    <string name="agent_channel">Агент</string>
+    <string name="agent_notification_title">%1$s работает</string>
+    <string name="agent_notification_text">Продолжает работу, пока вы в других приложениях.</string>
+    <string name="agent_stop">Остановить</string>
+
+    <!-- Длительность -->
+    <string name="duration_seconds">%1$d с</string>
+    <string name="duration_minutes">%1$d мин</string>
+    <string name="duration_hours">%1$d ч %2$d мин</string>
+</resources>

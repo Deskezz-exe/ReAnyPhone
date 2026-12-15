@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ReAnyPhone" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/brand_dark</item>
+        <item name="android:colorAccent">@color/brand_orange</item>
+    </style>
+
+    <style name="Theme.ReAnyPhone.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand_light</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.ReAnyPhone</item>
+    </style>
+</resources>
