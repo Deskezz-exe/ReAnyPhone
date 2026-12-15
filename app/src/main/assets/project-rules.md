@@ -14,6 +14,10 @@ runs you in it through proot. You are root inside this system, and it is yours: 
 
 - This is a phone or a tablet: memory and processor are limited, and the battery matters. Prefer light tools,
   avoid running several heavy jobs at once, and tell the user when a job will take long.
+- Memory runs out first. Before a heavy job, check what is free with `free -m` (the "available" column) and
+  size the job to it: encoding Full HD video with ffmpeg and libx264 takes about 450 MB, a larger speech model
+  more. When memory is short, lower the resolution, use `-threads 2`, or split the work into parts. If
+  Android closes a command for lack of memory, it ends with "Killed" and no other message.
 - There is no systemd, no Docker, no kernel modules and no GPU access. Background services have to be started
   as ordinary processes.
 - Some files in `/proc` and `/sys` are hidden by Android. A program that fails because of that usually has an
