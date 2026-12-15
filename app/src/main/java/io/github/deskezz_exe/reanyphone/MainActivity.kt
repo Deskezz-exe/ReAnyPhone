@@ -17,9 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.github.deskezz_exe.reanyphone.ui.AgentScreen
 import io.github.deskezz_exe.reanyphone.ui.AppViewModel
+import io.github.deskezz_exe.reanyphone.ui.HomeScreen
 import io.github.deskezz_exe.reanyphone.ui.InstallScreen
 import io.github.deskezz_exe.reanyphone.ui.ReAnyPhoneTheme
 import io.github.deskezz_exe.reanyphone.ui.Screen
+import io.github.deskezz_exe.reanyphone.ui.SettingsScreen
 import io.github.deskezz_exe.reanyphone.ui.SetupScreen
 
 class MainActivity : ComponentActivity() {
@@ -42,7 +44,9 @@ class MainActivity : ComponentActivity() {
                             LaunchedEffect(Unit) { askForNotifications() }
                             InstallScreen(viewModel)
                         }
-                        is Screen.Agent -> AgentScreen(viewModel, s.selection)
+                        Screen.Home -> HomeScreen(viewModel)
+                        Screen.Settings -> SettingsScreen(viewModel)
+                        is Screen.AgentPage -> AgentScreen(viewModel, s.agent)
                     }
                 }
             }

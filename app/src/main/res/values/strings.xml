@@ -112,4 +112,27 @@
     <string name="background_children_adb">Android ends the agent\'s commands when there are many of them or they run long in the background. On this Android version only a computer can turn that off, with this command:</string>
     <string name="background_recents">Recent apps</string>
     <string name="background_recents_text">Swiping ReAnyPhone away in recent apps stops the agent. On many phones you can lock it there: hold its card and tap the lock.</string>
+    <string name="back">Back</string>
+    <string name="home_agents">Agents</string>
+    <string name="home_open">Open</string>
+    <string name="home_install">Install</string>
+    <string name="home_status_not_installed">Not installed</string>
+    <string name="home_status_stopped">Stopped</string>
+    <string name="home_status_starting">Starting…</string>
+    <string name="home_status_running">Running</string>
+    <string name="home_status_failed">Keeps stopping</string>
+    <string name="home_one_at_a_time">One agent runs at a time. Both keep their own chats and settings.</string>
+    <string name="home_switch_title">Open %1$s?</string>
+    <string name="home_switch_text">%1$s is running now and will stop: one agent runs at a time. Its unfinished commands end; its chats stay.</string>
+    <string name="home_switch">Switch</string>
+    <string name="home_install_title">Install %1$s?</string>
+    <string name="home_install_text">Downloads %1$s and needs about %2$s of free space. The agent you have stays.</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_agents">Agents</string>
+    <string name="settings_phone_files_text">Let the agents see Download, DCIM, Movies and the other shared folders, at /sdcard.</string>
+    <string name="settings_light_page">Light agent page</string>
+    <string name="settings_light_page_text">When the app has been in the background for 5 minutes, close the agent\'s page to give back about 250 MB of memory. The agent keeps working, and the page opens again when you come back.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">ReAnyPhone %1$s · Linux environment %2$d</string>
+    <string name="settings_source">Source code on GitHub</string>
 </resources>

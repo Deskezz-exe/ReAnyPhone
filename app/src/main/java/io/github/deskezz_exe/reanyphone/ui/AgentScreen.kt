@@ -1,7 +1,6 @@
 package io.github.deskezz_exe.reanyphone.ui
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -17,150 +16,90 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.deskezz_exe.reanyphone.BuildConfig
 import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.agent.AgentState
 import io.github.deskezz_exe.reanyphone.agent.Login
-import io.github.deskezz_exe.reanyphone.setup.PhoneFiles
-import io.github.deskezz_exe.reanyphone.setup.Selection
+import io.github.deskezz_exe.reanyphone.setup.Agent
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-/** The agent's own web interface, served from inside the phone's Linux, under a bar with its settings. */
+/** The agent's own web interface, served from inside the phone's Linux, under a bar with the way back home. */
 @Composable
-fun AgentScreen(viewModel: AppViewModel, selection: Selection) {
-    val state by viewModel.agentServer.state.collectAsState()
-    LaunchedEffect(Unit) {
-        if (viewModel.agentServer.state.value == AgentState.Stopped) viewModel.startAgent()
-    }
+fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
+    val running by viewModel.agentServer.agent.collectAsState()
+    val serverState by viewModel.agentServer.state.collectAsState()
+    // Until the other agent has stopped, its state is not this one's.
+    val state = if (running == agent) serverState else AgentState.Starting
+    val memory by viewModel.memory.collectAsStateWithLifecycle()
+    var optimizing by remember { mutableStateOf(false) }
+    LaunchedEffect(agent) { viewModel.ensureRunning(agent) }
     LifecycleResumeEffect(Unit) {
         viewModel.applyPhoneFiles()
         onPauseOrDispose {}
     }
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-        TopBar(viewModel, selection)
-        Box(Modifier.fillMaxWidth().weight(1f)) { AgentContent(viewModel, selection, state) }
-    }
-}
-
-@Composable
-private fun TopBar(viewModel: AppViewModel, selection: Selection) {
-    val context = LocalContext.current
-    val phoneFilesOn by viewModel.phoneFilesOn.collectAsState()
-    var asking by remember { mutableStateOf(false) }
-    val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        viewModel.applyPhoneFiles()
-    }
-    val memory by viewModel.memory.collectAsStateWithLifecycle()
-    var optimizing by remember { mutableStateOf(false) }
-    BoxWithConstraints(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
-        // On a narrow phone the logo stands for the agent's name, to leave room for the rest.
-        val compact = maxWidth < COMPACT_WIDTH
-        val wide = maxWidth >= WIDE_WIDTH
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            LogoTile(28.dp)
+        TopBar { width ->
+            BackButton(viewModel::showHome)
+            AgentIcon(agent, 28.dp)
             Text(
-                if (compact) "" else selection.agent.title,
+                agent.title,
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            MemoryChip(
-                memory,
-                attention = !viewModel.backgroundWork.batteryUnrestricted,
-                showLabel = wide,
-            ) { optimizing = true }
-            Row(
-                Modifier.toggleable(phoneFilesOn, role = Role.Switch) { on ->
-                    if (on) asking = true else viewModel.setPhoneFiles(false)
-                },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(stringResource(R.string.phone_files), style = MaterialTheme.typography.labelLarge)
-                Switch(checked = phoneFilesOn, onCheckedChange = null)
-            }
+            MemoryChip(memory, attention = false, showLabel = width >= WIDE_WIDTH) { optimizing = true }
         }
+        Box(Modifier.fillMaxWidth().weight(1f)) { AgentContent(viewModel, agent, state) }
     }
     if (optimizing) {
         OptimizeSheet(
             memory = memory,
-            background = viewModel.backgroundWork,
             onStop = viewModel::stopProcess,
             onRestartAgent = viewModel::restartAgent,
             onDismiss = { optimizing = false },
-        )
-    }
-    if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text(stringResource(R.string.phone_files_title)) },
-            text = {
-                val hint = if (viewModel.phoneFilesAllowedByAndroid) "" else "\n\n" + stringResource(R.string.phone_files_permission)
-                Text(stringResource(R.string.phone_files_text) + hint)
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    asking = false
-                    viewModel.setPhoneFiles(true)
-                    if (!viewModel.phoneFilesAllowedByAndroid) {
-                        if (PhoneFiles.USES_SETTINGS_PAGE) {
-                            openFirst(context, viewModel.phoneFilesPermissionIntents())
-                        } else {
-                            legacyPermission.launch(PhoneFiles.LEGACY_PERMISSION)
-                        }
-                    }
-                }) { Text(stringResource(R.string.phone_files_allow)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { asking = false }) { Text(stringResource(R.string.phone_files_cancel)) }
-            },
         )
     }
 }
@@ -180,10 +119,17 @@ internal fun openFirst(context: Context, intents: List<Intent>) {
 }
 
 @Composable
-private fun AgentContent(viewModel: AppViewModel, selection: Selection, state: AgentState) {
+private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentState) {
+    val light by viewModel.settings.lightAgentPage.collectAsState()
     when (val s = state) {
-        is AgentState.Ready -> AgentWeb(s.url, s.login)
-        AgentState.Starting -> Message(stringResource(R.string.agent_starting, selection.agent.title)) {
+        is AgentState.Ready -> {
+            // A page closed in the background comes back as a new one, opened on the same address.
+            var generation by remember { mutableIntStateOf(0) }
+            key(generation) {
+                AgentWeb(s.url, s.login, closeInBackground = light, onBack = viewModel::showHome) { generation++ }
+            }
+        }
+        AgentState.Starting -> Message(stringResource(R.string.agent_starting, agent.title)) {
             CircularProgressIndicator()
             Text(
                 stringResource(R.string.agent_starting_hint),
@@ -191,10 +137,10 @@ private fun AgentContent(viewModel: AppViewModel, selection: Selection, state: A
                 textAlign = TextAlign.Center,
             )
         }
-        AgentState.Stopped -> Message(stringResource(R.string.agent_stopped, selection.agent.title)) {
+        AgentState.Stopped -> Message(stringResource(R.string.agent_stopped, agent.title)) {
             Button(onClick = viewModel::startAgent) { Text(stringResource(R.string.agent_start)) }
         }
-        is AgentState.Failed -> Message(stringResource(R.string.agent_failed, selection.agent.title)) {
+        is AgentState.Failed -> Message(stringResource(R.string.agent_failed, agent.title)) {
             Button(onClick = viewModel::startAgent) { Text(stringResource(R.string.agent_restart)) }
             SelectionContainer {
                 Text(s.log, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
@@ -218,11 +164,21 @@ private fun Message(title: String, content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * The agent's page. It takes a few hundred megabytes, so with [closeInBackground] it is closed when the app
+ * has stayed in the background for a while; [onClosed] then asks for a new one, made when the app returns.
+ * The agent itself goes on working all the time.
+ */
 @SuppressLint("SetJavaScriptEnabled") // The page is the agent's own interface, served by the app itself.
 @Composable
-private fun AgentWeb(url: String, login: Login?) {
+private fun AgentWeb(
+    url: String,
+    login: Login?,
+    closeInBackground: Boolean,
+    onBack: () -> Unit,
+    onClosed: () -> Unit,
+) {
     val context = LocalContext.current
-    val activity = context as? Activity
     val files = remember { FileRequests() }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         files.finish(uris.toTypedArray())
@@ -267,9 +223,44 @@ private fun AgentWeb(url: String, login: Login?) {
         }
     }
     LaunchedEffect(url, login) { webView.loadUrl(pageUrl(url, login)) }
-    DisposableEffect(webView) { onDispose { webView.destroy() } }
+    var closed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    LifecycleStartEffect(webView, closeInBackground) {
+        if (!closed) {
+            webView.onResume()
+            webView.resumeTimers()
+        }
+        // Runs while the app is in the background, where the screen is not drawn and cannot swap the page.
+        val closing = if (closeInBackground) {
+            scope.launch(start = CoroutineStart.LAZY) {
+                delay(CLOSE_IN_BACKGROUND_MS)
+                (webView.parent as? ViewGroup)?.removeView(webView)
+                webView.destroy()
+                closed = true
+                onClosed()
+            }
+        } else {
+            null
+        }
+        onStopOrDispose {
+            if (!closed) {
+                // The page's scripts wait; the agent's work goes on in Linux.
+                webView.onPause()
+                webView.pauseTimers()
+            }
+            if (lifecycle.currentState == Lifecycle.State.CREATED) closing?.start() else closing?.cancel()
+        }
+    }
+    DisposableEffect(webView) {
+        onDispose {
+            if (!closed) {
+                webView.resumeTimers()
+                webView.destroy()
+            }
+        }
+    }
     BackHandler {
-        if (webView.canGoBack()) webView.goBack() else activity?.moveTaskToBack(true)
+        if (webView.canGoBack()) webView.goBack() else onBack()
     }
     AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
 }
@@ -289,8 +280,8 @@ private class FileRequests {
     }
 }
 
-private val COMPACT_WIDTH = 480.dp
-private val WIDE_WIDTH = 720.dp
+/** A page left in the background longer than this gives its memory back. */
+private const val CLOSE_IN_BACKGROUND_MS = 5 * 60 * 1000L
 
 private val LOCAL_HOSTS = setOf("127.0.0.1", "localhost")
 

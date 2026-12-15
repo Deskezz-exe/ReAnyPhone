@@ -52,12 +52,18 @@ class AgentServer(
     private val _state = MutableStateFlow<AgentState>(AgentState.Stopped)
     val state: StateFlow<AgentState> = _state.asStateFlow()
 
+    private val _agent = MutableStateFlow<Agent?>(null)
+
+    /** The agent this server runs or last failed to run, or null while none does. */
+    val agent: StateFlow<Agent?> = _agent.asStateFlow()
+
     /** A server that was told to stop needs a moment; the next one waits for it. */
     private val turn = Mutex()
 
     /** Keeps the agent of [selection] running until cancelled or until it fails for good. */
     suspend fun run(selection: Selection) = turn.withLock {
         var failures = 0
+        _agent.value = selection.agent
         try {
             while (true) {
                 _state.value = AgentState.Starting
@@ -73,7 +79,11 @@ class AgentServer(
                 delay(RESTART_DELAY_MS * failures)
             }
         } finally {
-            if (_state.value !is AgentState.Failed) _state.value = AgentState.Stopped
+            // A failed agent stays named, so the screen can say which one failed.
+            if (_state.value !is AgentState.Failed) {
+                _state.value = AgentState.Stopped
+                _agent.value = null
+            }
         }
     }
 
@@ -220,7 +230,8 @@ class AgentServer(
             # The phone's files
 
             You do not see the phone's own files (Download, DCIM, Movies…). If the user asks for them, tell them to
-            turn on "Phone files" at the top of the app, or to attach the files to the chat.
+            turn on "Phone files" in the app's settings (the gear on its home screen), or to attach the files to
+            the chat.
         """.trimIndent() + "\n"
 
         /**

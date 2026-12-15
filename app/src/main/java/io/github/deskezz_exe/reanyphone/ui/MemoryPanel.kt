@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -29,7 +28,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,14 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.system.AppProcess
 import io.github.deskezz_exe.reanyphone.system.BackgroundWork
@@ -105,25 +101,17 @@ private fun Meter(memory: MemorySnapshot?, modifier: Modifier, segmentHeight: In
     }
 }
 
-/** What the app runs, how much memory it takes, and what keeps the agent going in the background. */
+/** What the app runs and how much memory it takes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OptimizeSheet(
     memory: MemorySnapshot?,
-    background: BackgroundWork,
     onStop: (AppProcess) -> Unit,
     onRestartAgent: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
     var confirming by remember { mutableStateOf<AppProcess?>(null) }
     var stopping by remember { mutableStateOf(emptySet<Int>()) }
-    // The user changes these on system pages; read them again on the way back.
-    var visits by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) {
-        visits++
-        onPauseOrDispose {}
-    }
     val running = memory?.processes.orEmpty().map { it.pid }.toSet()
     val stillStopping = stopping intersect running
 
@@ -139,10 +127,6 @@ fun OptimizeSheet(
                 ProcessRow(process, stopping = process.pid in stillStopping) { confirming = process }
             }
             item { Hint(stringResource(R.string.memory_processes_hint)) }
-            item { HorizontalDivider(Modifier.padding(horizontal = 20.dp)) }
-            item { Header(stringResource(R.string.background_title)) }
-            item { Hint(stringResource(R.string.background_text)) }
-            item { BackgroundSteps(context, background, visits) }
             item { Box(Modifier.height(16.dp)) }
         }
     }
@@ -269,13 +253,14 @@ private fun ProcessRow(process: AppProcess, stopping: Boolean, onAction: () -> U
     }
 }
 
+/** What keeps the agent going in the background, with the way to each setting. Read again on every [visits]. */
 @Composable
-private fun BackgroundSteps(context: Context, background: BackgroundWork, visits: Int) {
+fun BackgroundSteps(context: Context, background: BackgroundWork, visits: Int) {
     // Read again whenever the user comes back from a system page.
     val battery = remember(visits) { background.batteryUnrestricted }
     val childLimitOff = remember(visits) { background.childProcessLimitOff }
     val developerOptions = remember(visits) { background.developerOptionsOn }
-    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Step(
             title = stringResource(R.string.background_battery),
             text = stringResource(if (battery) R.string.background_battery_done else R.string.background_battery_text),

@@ -110,4 +110,27 @@
     <string name="background_children_adb">Android завершает команды агента, когда их много или они долго работают в фоне. На этой версии Android выключить это можно только с компьютера, командой:</string>
     <string name="background_recents">Недавние приложения</string>
     <string name="background_recents_text">Если смахнуть ReAnyPhone из недавних, агент остановится. На многих телефонах его можно закрепить: удерживайте карточку и нажмите на замок.</string>
+    <string name="back">Назад</string>
+    <string name="home_agents">Агенты</string>
+    <string name="home_open">Открыть</string>
+    <string name="home_install">Установить</string>
+    <string name="home_status_not_installed">Не установлен</string>
+    <string name="home_status_stopped">Остановлен</string>
+    <string name="home_status_starting">Запускается…</string>
+    <string name="home_status_running">Работает</string>
+    <string name="home_status_failed">Не запускается</string>
+    <string name="home_one_at_a_time">Одновременно работает один агент. У каждого свои чаты и настройки.</string>
+    <string name="home_switch_title">Открыть %1$s?</string>
+    <string name="home_switch_text">Сейчас работает %1$s, он остановится: одновременно работает один агент. Его незаконченные команды прервутся, чаты сохранятся.</string>
+    <string name="home_switch">Переключить</string>
+    <string name="home_install_title">Установить %1$s?</string>
+    <string name="home_install_text">Скачается %1$s, нужно около %2$s свободного места. Установленный агент останется.</string>
+    <string name="settings_title">Настройки</string>
+    <string name="settings_agents">Агенты</string>
+    <string name="settings_phone_files_text">Агенты видят Download, DCIM, Movies и другие общие папки — по пути /sdcard.</string>
+    <string name="settings_light_page">Лёгкая страница агента</string>
+    <string name="settings_light_page_text">Если приложение 5 минут в фоне, страница агента закрывается и освобождает около 250 МБ памяти. Агент продолжает работать, а страница откроется снова, когда вы вернётесь.</string>
+    <string name="settings_about">О приложении</string>
+    <string name="settings_version">ReAnyPhone %1$s · Linux-окружение %2$d</string>
+    <string name="settings_source">Исходный код на GitHub</string>
 </resources>

@@ -11,6 +11,7 @@ import io.github.deskezz_exe.reanyphone.agent.AgentService
 import io.github.deskezz_exe.reanyphone.install.InstallPlan
 import io.github.deskezz_exe.reanyphone.install.InstallService
 import io.github.deskezz_exe.reanyphone.install.InstallState
+import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.Selection
 import io.github.deskezz_exe.reanyphone.system.AppProcess
 import io.github.deskezz_exe.reanyphone.system.MemorySnapshot
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -29,30 +31,75 @@ sealed interface Screen {
     data object Loading : Screen
     data object Setup : Screen
     data object Install : Screen
-    data class Agent(val selection: Selection) : Screen
+    data object Home : Screen
+    data object Settings : Screen
+    data class AgentPage(val agent: Agent) : Screen
 }
 
-/** Decides which screen to show: the first-launch choice, the installation or the agent. */
+/** Decides which screen to show: the first-launch choice, the installation, the home screen and the rest. */
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as ReAnyPhoneApp
     val installer = app.installer
     val agentServer = app.agentServer
+    val settings = app.settings
 
     /** Set when the user starts an installation, before the service reports on it. */
     private val requested = MutableStateFlow(false)
 
-    val screen: StateFlow<Screen> = combine(installer.state, requested) { state, requested ->
+    /** Where the user went once something is installed. */
+    private val page = MutableStateFlow<Screen>(Screen.Home)
+
+    /** Agents ready to start; read again whenever an installation ends. */
+    val installedAgents: StateFlow<Set<Agent>> = installer.state
+        .map { installer.installedAgents() }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    val screen: StateFlow<Screen> = combine(installer.state, requested, page) { state, requested, page ->
         when {
             state is InstallState.Running || state is InstallState.Failed -> Screen.Install
             requested && state is InstallState.Idle -> Screen.Install
             else -> {
-                val selection = app.selections.load()
-                if (selection != null && installer.isInstalled(selection)) Screen.Agent(selection) else Screen.Setup
+                val agents = installer.installedAgents()
+                when {
+                    agents.isEmpty() -> Screen.Setup
+                    page is Screen.AgentPage && page.agent !in agents -> Screen.Home
+                    else -> page
+                }
             }
         }
     }.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.Eagerly, Screen.Loading)
 
     val lastSelection: Selection? get() = app.selections.load()
+
+    fun showHome() {
+        page.value = Screen.Home
+    }
+
+    fun showSettings() {
+        page.value = Screen.Settings
+    }
+
+    /** Opens [agent]'s page; the agent starts there, or replaces the other one if that runs. */
+    fun openAgent(agent: Agent) {
+        app.selections.save(Selection(agent, lastSelection?.whisper))
+        page.value = Screen.AgentPage(agent)
+    }
+
+    /** Starts [agent] unless it runs already. Another running agent stops first: one runs at a time. */
+    fun ensureRunning(agent: Agent) {
+        val running = agentServer.agent.value
+        when {
+            running == agent -> Unit
+            running == null -> AgentService.start(app)
+            else -> AgentService.restart(app)
+        }
+    }
+
+    fun stopAgent() = AgentService.stop(app)
+
+    /** Installs [agent] next to what is installed already; its page opens when it is ready. */
+    fun installAgent(agent: Agent) = install(Selection(agent, lastSelection?.whisper))
 
     fun plan(selection: Selection): InstallPlan = installer.plan(selection)
 
@@ -66,6 +113,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun install(selection: Selection) {
         app.selections.save(selection)
+        page.value = Screen.AgentPage(selection.agent)
         installer.reset()
         requested.value = true
         InstallService.start(app)
@@ -73,6 +121,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancelInstall() {
         requested.value = false
+        page.value = Screen.Home
         InstallService.stop(app)
         installer.reset()
     }
@@ -81,8 +130,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.selections.load()?.let(::install)
     }
 
+    /** Leaves a failed installation: for the first screen, or home when an agent is installed already. */
     fun backToSetup() {
         requested.value = false
+        page.value = Screen.Home
         installer.reset()
     }
 
@@ -121,7 +172,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             emptyList()
         }
 
-    /** Turns the agent's access to the phone's files on or off; the agent restarts to see the change. */
+    /** Turns the agent's access to the phone's files on or off. */
     fun setPhoneFiles(on: Boolean) {
         phoneFiles.setWanted(on)
         applyPhoneFiles()
@@ -132,7 +183,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val now = phoneFiles.enabled
         if (now == _phoneFilesOn.value) return
         _phoneFilesOn.value = now
-        AgentService.restart(app)
+        // A running agent restarts to see the change; a stopped one sees it when it starts.
+        if (agentServer.agent.value != null) AgentService.restart(app)
     }
 
     private companion object {
