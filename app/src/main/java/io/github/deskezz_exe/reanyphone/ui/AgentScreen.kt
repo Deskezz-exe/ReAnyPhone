@@ -168,8 +168,10 @@ private fun Starting(agent: Agent, startedAt: () -> Long, expectedMillis: Long) 
             now = SystemClock.elapsedRealtime()
         }
     }
+    // Read before anything else: a read skipped once would never bring the next tick here.
+    val current = now
     val since = startedAt()
-    val elapsed = if (since == 0L) 0L else (now - since).coerceAtLeast(0)
+    val elapsed = if (since == 0L) 0L else (current - since).coerceAtLeast(0)
     Message(stringResource(R.string.agent_starting, agent.title)) {
         if (expectedMillis > 0) {
             LinearProgressIndicator(
