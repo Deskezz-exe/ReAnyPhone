@@ -1,0 +1,74 @@
+name: Environment
+
+# Pushes build and test the Linux environment; a tag env-vN also publishes it.
+on:
+  push:
+    branches: ["**"]
+    tags: ["env-v*"]
+    paths: ["environment/**", ".github/workflows/environment.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: environment-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check that the tag matches the environment version
+        if: github.ref_type == 'tag'
+        run: |
+          . environment/versions.env
+          if [ "$GITHUB_REF_NAME" != "env-v$ENVIRONMENT_VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match ENVIRONMENT_VERSION=$ENVIRONMENT_VERSION"
+            exit 1
+          fi
+
+      - name: Install pigz
+        run: command -v pigz || (sudo apt-get update && sudo apt-get install -y pigz)
+
+      - name: Build, test and pack
+        run: bash environment/build.sh
+
+      - name: Upload archives
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: environment
+          path: environment/dist/
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: Download archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: environment
+          path: dist
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --verify-tag --prerelease --latest=false \
+            --title "Linux environment ${GITHUB_REF_NAME#env-v}" \
+            --notes "The Linux system that the app installs on the phone, in parts. The app downloads what it needs by itself; there is no need to install anything by hand."

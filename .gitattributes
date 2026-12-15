@@ -1,0 +1,15 @@
+# LF line endings in the repository and the working tree.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.webp binary
+*.jar binary
+*.so binary
+*.ttf binary
+*.otf binary
+*.mp3 binary
+*.mp4 binary
