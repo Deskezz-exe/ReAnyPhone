@@ -1,44 +1,36 @@
 package io.github.deskezz_exe.reanyphone.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.FlowRowScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
-import io.github.deskezz_exe.reanyphone.setup.SpeechModel
-import io.github.deskezz_exe.reanyphone.speech.ModelStatus
-import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,11 +43,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,10 +60,14 @@ import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.agent.AgentState
 import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.Selection
+import io.github.deskezz_exe.reanyphone.setup.SpeechModel
+import io.github.deskezz_exe.reanyphone.speech.ModelStatus
+import io.github.deskezz_exe.reanyphone.update.Versions
 
 /**
- * What the user sees on opening the app, laid out like a phone's home screen: the agents, the speech models
- * and the tools, each a small icon with its name, its state and its buttons.
+ * What the user sees on opening the app, laid out like a phone's home screen: one grid of icons for the
+ * agents, the speech models and the tools. A tap opens what is installed and asks about what is not; the
+ * running agent has a strip above the grid with a way to stop it.
  */
 @Composable
 fun HomeScreen(viewModel: AppViewModel) {
@@ -82,8 +83,7 @@ fun HomeScreen(viewModel: AppViewModel) {
     var optimizing by remember { mutableStateOf(false) }
     var switching by remember { mutableStateOf<Agent?>(null) }
     var installing by remember { mutableStateOf<Agent?>(null) }
-    var deleting by remember { mutableStateOf<SpeechModel?>(null) }
-    var failure by remember { mutableStateOf<String?>(null) }
+    var showingModel by remember { mutableStateOf<SpeechModel?>(null) }
     BackHandler { activity?.moveTaskToBack(true) }
     LaunchedEffect(Unit) {
         viewModel.warmUp()
@@ -114,65 +114,80 @@ fun HomeScreen(viewModel: AppViewModel) {
                 onClick = viewModel::showSettings,
             )
         }
+        running?.let { agent ->
+            AgentStrip(
+                agent = agent,
+                status = statusOf(agent, running, state, installed = true),
+                onOpen = { open(agent) },
+                onStop = viewModel::stopAgent,
+            )
+        }
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier.widthIn(max = 960.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(ICON_CELL),
+                modifier = Modifier.widthIn(max = GRID_WIDTH).fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 latest?.takeIf { updateAvailable }?.let { release ->
-                    UpdateBanner(release.version, onClick = viewModel::showUpdates)
+                    item(key = "update", span = { GridItemSpan(maxLineSpan) }) {
+                        UpdateBanner(release.version, onClick = viewModel::showUpdates)
+                    }
                 }
-                Section(stringResource(R.string.home_agents))
-                Tiles {
-                    Agent.entries.forEach { agent ->
+                Agent.entries.forEach { agent ->
+                    item(key = agent.id) {
                         val isInstalled = agent in installed
-                        val isRunning = running == agent && state !is AgentState.Failed
-                        Tile(
-                            icon = { AgentIcon(agent, TILE_ICON) },
-                            title = agent.title,
-                            onClick = if (isInstalled) ({ open(agent) }) else ({ installing = agent }),
-                            status = { StatusLine(statusOf(agent, running, state, isInstalled)) },
-                        ) {
-                            if (isInstalled) {
-                                SmallButton(stringResource(R.string.home_open), filled = true) { open(agent) }
-                                if (isRunning) SmallButton(stringResource(R.string.agent_stop), onClick = viewModel::stopAgent)
-                            } else {
-                                SmallButton(stringResource(R.string.home_install)) { installing = agent }
-                            }
-                        }
+                        val status = statusOf(agent, running, state, isInstalled)
+                        HomeIcon(
+                            label = agent.title,
+                            state = stringResource(status.text),
+                            badge = when (status) {
+                                Status.NotInstalled -> Badge.Download
+                                Status.Running, Status.Starting -> Badge.Running
+                                Status.Failed -> Badge.Error
+                                Status.Stopped -> null
+                            },
+                            dimmed = !isInstalled,
+                            onClick = { if (isInstalled) open(agent) else installing = agent },
+                        ) { Image(painterResource(agent.icon), contentDescription = null, Modifier.fillMaxSize()) }
                     }
                 }
-                Hint(stringResource(R.string.home_one_at_a_time))
-
-                Section(stringResource(R.string.home_voice))
-                Tiles {
-                    SpeechModel.entries.forEach { model ->
-                        ModelTile(
-                            model = model,
-                            status = models[model] ?: ModelStatus.Absent,
-                            active = model == activeModel,
-                            onDownload = { viewModel.speechModels.download(model) },
-                            onCancel = { viewModel.speechModels.cancel(model) },
-                            onSelect = { viewModel.speechModels.select(model) },
-                            onDelete = { deleting = model },
-                            onFailure = { failure = it },
-                        )
+                SpeechModel.entries.forEach { model ->
+                    item(key = model.id) {
+                        val status = models[model] ?: ModelStatus.Absent
+                        val active = model == activeModel && status == ModelStatus.Installed
+                        HomeIcon(
+                            label = model.title,
+                            state = modelState(status, active),
+                            badge = when (status) {
+                                ModelStatus.Absent -> Badge.Download
+                                is ModelStatus.Failed -> Badge.Error
+                                ModelStatus.Installed -> if (active) Badge.Active else null
+                                is ModelStatus.Downloading -> null
+                            },
+                            dimmed = status != ModelStatus.Installed,
+                            progress = (status as? ModelStatus.Downloading)?.fraction,
+                            onClick = { showingModel = model },
+                        ) { Image(painterResource(model.icon), contentDescription = null, Modifier.fillMaxSize()) }
                     }
                 }
-                Hint(stringResource(R.string.home_voice_hint))
-
-                Section(stringResource(R.string.home_tools))
-                Tiles {
-                    ToolTile(R.drawable.ic_folder, stringResource(R.string.files_title), TOOL_FILES, onClick = viewModel::showFiles)
-                    ToolTile(R.drawable.ic_cleanup, stringResource(R.string.cleanup_title), TOOL_CLEANUP, onClick = viewModel::showCleanup)
-                    ToolTile(
-                        R.drawable.ic_update,
+                item(key = "files") {
+                    HomeIcon(stringResource(R.string.files_title), onClick = viewModel::showFiles) {
+                        ToolIcon(R.drawable.ic_folder, TOOL_FILES)
+                    }
+                }
+                item(key = "cleanup") {
+                    HomeIcon(stringResource(R.string.cleanup_title), onClick = viewModel::showCleanup) {
+                        ToolIcon(R.drawable.ic_cleanup, TOOL_CLEANUP)
+                    }
+                }
+                item(key = "updates") {
+                    HomeIcon(
                         stringResource(R.string.updates_title),
-                        TOOL_UPDATES,
-                        attention = updateAvailable,
+                        badge = if (updateAvailable) Badge.Attention else null,
                         onClick = viewModel::showUpdates,
-                    )
+                    ) { ToolIcon(R.drawable.ic_update, TOOL_UPDATES) }
                 }
             }
         }
@@ -203,206 +218,110 @@ fun HomeScreen(viewModel: AppViewModel) {
         )
     }
     installing?.let { agent -> InstallAgentDialog(viewModel, agent) { installing = null } }
-    deleting?.let { model ->
-        val context = LocalContext.current
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            title = { Text(stringResource(R.string.speech_delete_title, model.title)) },
-            text = { Text(stringResource(R.string.speech_delete_text, context.size(model.size))) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleting = null
-                    viewModel.deleteSpeechModel(model)
-                }) { Text(stringResource(R.string.files_delete)) }
-            },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.phone_files_cancel)) } },
-        )
-    }
-    failure?.let { message ->
-        AlertDialog(
-            onDismissRequest = { failure = null },
-            title = { Text(stringResource(R.string.speech_failed_title)) },
-            text = { SelectionContainer { Text(message, style = MaterialTheme.typography.bodySmall) } },
-            confirmButton = { TextButton(onClick = { failure = null }) { Text(stringResource(R.string.ok)) } },
+    showingModel?.let { model ->
+        ModelDialog(
+            viewModel = viewModel,
+            model = model,
+            status = models[model] ?: ModelStatus.Absent,
+            active = model == activeModel,
+            onDismiss = { showingModel = null },
         )
     }
 }
 
-@Composable
-private fun Section(title: String) {
-    Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
-}
+/** Marks in the icon's corner, like those of a phone's home screen. */
+private enum class Badge { Download, Running, Active, Error, Attention }
 
+/** An app on the home screen: a rounded icon with its name under it and a mark in the corner. */
 @Composable
-private fun Hint(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
-private fun Tiles(content: @Composable FlowRowScope.() -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
-        verticalArrangement = Arrangement.spacedBy(TILE_GAP),
-        content = content,
-    )
-}
-
-/** An agent or a model: its icon, name and state, and its buttons below. */
-@Composable
-private fun Tile(
-    icon: @Composable () -> Unit,
-    title: String,
+private fun HomeIcon(
+    label: String,
+    state: String? = null,
+    badge: Badge? = null,
+    dimmed: Boolean = false,
+    progress: Float? = null,
     onClick: () -> Unit,
-    status: @Composable () -> Unit,
-    buttons: @Composable RowScope.() -> Unit,
+    icon: @Composable () -> Unit,
 ) {
-    Surface(
-        Modifier.width(TILE_WIDTH).clip(TILE_SHAPE).clickable(onClick = onClick),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = TILE_SHAPE,
-    ) {
-        Column(
-            Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            icon()
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            status()
-            Row(
-                Modifier.padding(top = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-                content = buttons,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SmallButton(text: String, filled: Boolean = false, onClick: () -> Unit) {
-    val padding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-    val modifier = Modifier.heightIn(min = 32.dp)
-    if (filled) {
-        Button(onClick = onClick, modifier = modifier, contentPadding = padding) {
-            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-        }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = modifier, contentPadding = padding) {
-            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun ModelTile(
-    model: SpeechModel,
-    status: ModelStatus,
-    active: Boolean,
-    onDownload: () -> Unit,
-    onCancel: () -> Unit,
-    onSelect: () -> Unit,
-    onDelete: () -> Unit,
-    onFailure: (String) -> Unit,
-) {
-    val context = LocalContext.current
-    val onClick = when (status) {
-        ModelStatus.Installed -> onSelect
-        is ModelStatus.Failed -> ({ onFailure(status.message) })
-        else -> ({})
-    }
-    Tile(
-        icon = { Image(painterResource(model.icon), contentDescription = null, Modifier.size(TILE_ICON)) },
-        title = model.title,
-        onClick = onClick,
-        status = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    stringResource(model.languages),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                when (status) {
-                    ModelStatus.Absent -> SmallStatus(context.size(model.size), MaterialTheme.colorScheme.onSurfaceVariant)
-                    is ModelStatus.Downloading -> {
-                        LinearProgressIndicator(progress = { status.fraction }, modifier = Modifier.width(96.dp).padding(vertical = 5.dp))
-                        SmallStatus(
-                            if (status.waiting) {
-                                stringResource(R.string.install_waiting_for_network)
-                            } else {
-                                "${(status.fraction * 100).toInt()}%"
-                            },
-                            MaterialTheme.colorScheme.secondary,
-                        )
-                    }
-                    ModelStatus.Installed -> if (active) {
-                        SmallStatus(stringResource(R.string.speech_active), RUNNING_GREEN, dot = true)
-                    } else {
-                        SmallStatus(stringResource(R.string.speech_installed), MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    is ModelStatus.Failed -> SmallStatus(stringResource(R.string.speech_failed), MaterialTheme.colorScheme.error)
-                }
-            }
-        },
-    ) {
-        when (status) {
-            ModelStatus.Absent, is ModelStatus.Failed -> SmallButton(stringResource(R.string.speech_download), onClick = onDownload)
-            is ModelStatus.Downloading -> SmallButton(stringResource(R.string.phone_files_cancel), onClick = onCancel)
-            ModelStatus.Installed -> {
-                if (!active) SmallButton(stringResource(R.string.speech_select), filled = true, onClick = onSelect)
-                IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                    Icon(
-                        painterResource(R.drawable.ic_delete),
-                        contentDescription = stringResource(R.string.files_delete),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SmallStatus(text: String, color: Color, dot: Boolean = false) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (dot) Box(Modifier.size(7.dp).clip(CircleShape).background(color))
-        Text(text, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** A tool like an app on a phone's home screen: a coloured icon with its name under it. */
-@Composable
-private fun ToolTile(@DrawableRes icon: Int, title: String, color: Color, attention: Boolean = false, onClick: () -> Unit) {
     Column(
-        Modifier.width(TOOL_WIDTH).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)
+            .semantics(mergeDescendants = true) { if (state != null) stateDescription = state }
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box {
-            Box(Modifier.size(TILE_ICON).clip(RoundedCornerShape(14.dp)).background(color), contentAlignment = Alignment.Center) {
-                Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(28.dp))
-            }
-            if (attention) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(14.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.error),
+        Box(Modifier.size(ICON_SIZE)) {
+            Box(Modifier.fillMaxSize().clip(ICON_SHAPE).alpha(if (dimmed) 0.45f else 1f)) { icon() }
+            progress?.let {
+                CircularProgressIndicator(
+                    progress = { it },
+                    modifier = Modifier.align(Alignment.Center).size(34.dp),
+                    strokeWidth = 3.5.dp,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
             }
+            badge?.let { BadgeMark(it, Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp)) }
         }
         Text(
-            title,
-            style = MaterialTheme.typography.labelLarge,
-            maxLines = 2,
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
             textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun BadgeMark(badge: Badge, modifier: Modifier) {
+    val ring = Modifier.border(2.dp, MaterialTheme.colorScheme.background, CircleShape)
+    when (badge) {
+        Badge.Running, Badge.Attention -> Box(
+            modifier.size(14.dp).clip(CircleShape).background(if (badge == Badge.Running) RUNNING_GREEN else ERROR_RED).then(ring),
+        )
+        else -> {
+            val (icon, color) = when (badge) {
+                Badge.Download -> R.drawable.ic_download to MaterialTheme.colorScheme.primary
+                Badge.Active -> R.drawable.ic_check to ACTIVE_GREEN
+                else -> null to ERROR_RED
+            }
+            Box(
+                modifier.size(22.dp).clip(CircleShape).background(color).then(ring),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (icon != null) {
+                    Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                } else {
+                    Text("!", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+/** A tool's icon: its glyph on a coloured square. */
+@Composable
+private fun ToolIcon(@DrawableRes icon: Int, color: Color) {
+    Box(Modifier.fillMaxSize().background(color), contentAlignment = Alignment.Center) {
+        Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+    }
+}
+
+/** The agent that runs now, its state and a way to stop it. A tap on the strip opens the agent. */
+@Composable
+private fun AgentStrip(agent: Agent, status: Status, onOpen: () -> Unit, onStop: () -> Unit) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            AgentIcon(agent, 28.dp, Modifier.clip(RoundedCornerShape(8.dp)))
+            Text(agent.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            StatusLine(status, Modifier.weight(1f))
+            TextButton(onClick = onStop) { Text(stringResource(R.string.agent_stop)) }
+        }
+        HorizontalDivider()
     }
 }
 
@@ -425,7 +344,13 @@ private fun UpdateBanner(version: String, onClick: () -> Unit) {
     }
 }
 
-private enum class Status { NotInstalled, Stopped, Starting, Running, Failed }
+private enum class Status(val text: Int) {
+    NotInstalled(R.string.home_status_not_installed),
+    Stopped(R.string.home_status_stopped),
+    Starting(R.string.home_status_starting),
+    Running(R.string.home_status_running),
+    Failed(R.string.home_status_failed),
+}
 
 private fun statusOf(agent: Agent, running: Agent?, state: AgentState, installed: Boolean) = when {
     !installed -> Status.NotInstalled
@@ -437,18 +362,31 @@ private fun statusOf(agent: Agent, running: Agent?, state: AgentState, installed
 }
 
 @Composable
-private fun StatusLine(status: Status) {
-    val (text, color) = when (status) {
-        Status.NotInstalled -> R.string.home_status_not_installed to MaterialTheme.colorScheme.onSurfaceVariant
-        Status.Stopped -> R.string.home_status_stopped to MaterialTheme.colorScheme.onSurfaceVariant
-        Status.Starting -> R.string.home_status_starting to MaterialTheme.colorScheme.secondary
-        Status.Running -> R.string.home_status_running to RUNNING_GREEN
-        Status.Failed -> R.string.home_status_failed to MaterialTheme.colorScheme.error
+private fun StatusLine(status: Status, modifier: Modifier = Modifier) {
+    val color = when (status) {
+        Status.NotInstalled, Status.Stopped -> MaterialTheme.colorScheme.onSurfaceVariant
+        Status.Starting -> MaterialTheme.colorScheme.secondary
+        Status.Running -> RUNNING_GREEN
+        Status.Failed -> MaterialTheme.colorScheme.error
     }
-    SmallStatus(stringResource(text), color, dot = true)
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+        Text(stringResource(status.text), style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1)
+    }
 }
 
-/** Says what installing [agent] downloads and whether it fits, before anything starts. */
+@Composable
+private fun modelState(status: ModelStatus, active: Boolean): String = when (status) {
+    ModelStatus.Absent -> stringResource(R.string.home_status_not_installed)
+    is ModelStatus.Downloading -> "${(status.fraction * 100).toInt()}%"
+    ModelStatus.Installed -> stringResource(if (active) R.string.speech_active else R.string.speech_installed)
+    is ModelStatus.Failed -> stringResource(R.string.speech_failed)
+}
+
+/**
+ * Says that [agent] is not installed yet, what installing it downloads and whether it fits, and looks up
+ * whether npm has a newer version than the one that comes with Linux.
+ */
 @Composable
 private fun InstallAgentDialog(viewModel: AppViewModel, agent: Agent, onDismiss: () -> Unit) {
     val plan = remember(agent) { viewModel.plan(Selection(agent)) }
@@ -456,17 +394,36 @@ private fun InstallAgentDialog(viewModel: AppViewModel, agent: Agent, onDismiss:
     val needed = plan.requiredSpace - viewModel.alreadyDownloaded(plan)
     val fits = needed <= free
     val context = LocalContext.current
+    val bundled = viewModel.installer.manifest.components[agent.component]
+    // Null while npm is asked, then the version or "" when it could not be reached.
+    var latest by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(agent) { latest = viewModel.agentUpdates.versions(agent, lookOnline = true).latest.orEmpty() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.home_install_title, agent.title)) },
+        icon = { AgentIcon(agent, 56.dp, Modifier.clip(ICON_SHAPE)) },
+        title = { Text(stringResource(R.string.home_not_installed_title, agent.title), textAlign = TextAlign.Center) },
         text = {
-            Text(
-                if (fits) {
-                    stringResource(R.string.home_install_text, context.size(plan.downloadSize), context.size(needed))
-                } else {
-                    stringResource(R.string.setup_no_space, context.size(needed), context.size(free))
-                },
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (fits) {
+                        stringResource(R.string.home_install_text, context.size(plan.downloadSize), context.size(needed))
+                    } else {
+                        stringResource(R.string.setup_no_space, context.size(needed), context.size(free))
+                    },
+                )
+                bundled?.let { Text(stringResource(R.string.home_install_version, it), style = MaterialTheme.typography.bodyMedium) }
+                val online = latest
+                Text(
+                    when {
+                        online == null -> stringResource(R.string.home_latest_checking)
+                        online.isEmpty() -> stringResource(R.string.home_latest_unknown)
+                        bundled != null && Versions.isNewer(online, bundled) -> stringResource(R.string.home_latest_newer, online)
+                        else -> stringResource(R.string.home_latest_same)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         },
         confirmButton = {
             if (fits) {
@@ -480,12 +437,102 @@ private fun InstallAgentDialog(viewModel: AppViewModel, agent: Agent, onDismiss:
     )
 }
 
+/** Everything about a speech model in one place: download it, choose it for the microphone, delete it. */
+@Composable
+private fun ModelDialog(viewModel: AppViewModel, model: SpeechModel, status: ModelStatus, active: Boolean, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting) {
+        AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.speech_delete_title, model.title)) },
+            text = { Text(stringResource(R.string.speech_delete_text, context.size(model.size))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleting = false
+                    viewModel.deleteSpeechModel(model)
+                }) { Text(stringResource(R.string.files_delete)) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.phone_files_cancel)) } },
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Image(painterResource(model.icon), contentDescription = null, Modifier.size(56.dp)) },
+        title = { Text(model.title, textAlign = TextAlign.Center) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.speech_details, stringResource(model.languages), context.size(model.size)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                when (status) {
+                    ModelStatus.Absent -> Unit
+                    is ModelStatus.Downloading -> {
+                        LinearProgressIndicator(progress = { status.fraction }, modifier = Modifier.fillMaxWidth())
+                        Text(
+                            if (status.waiting) {
+                                stringResource(R.string.install_waiting_for_network)
+                            } else {
+                                "${context.size(status.downloaded)} / ${context.size(status.total)}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    ModelStatus.Installed -> Text(
+                        stringResource(if (active) R.string.speech_in_use else R.string.speech_installed),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (active) ACTIVE_GREEN else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    is ModelStatus.Failed -> SelectionContainer {
+                        Text(status.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, maxLines = 8)
+                    }
+                }
+                Text(
+                    stringResource(R.string.home_voice_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            when {
+                status == ModelStatus.Absent || status is ModelStatus.Failed -> TextButton(onClick = {
+                    viewModel.speechModels.download(model)
+                }) { Text(stringResource(R.string.speech_download_size, context.size(model.size))) }
+                status is ModelStatus.Downloading -> TextButton(onClick = { viewModel.speechModels.cancel(model) }) {
+                    Text(stringResource(R.string.phone_files_cancel))
+                }
+                !active -> TextButton(onClick = {
+                    viewModel.speechModels.select(model)
+                    onDismiss()
+                }) { Text(stringResource(R.string.speech_select)) }
+                else -> TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
+            }
+        },
+        dismissButton = {
+            Row {
+                if (status == ModelStatus.Installed) {
+                    TextButton(onClick = { deleting = true }) {
+                        Text(stringResource(R.string.files_delete), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                if (status != ModelStatus.Installed || !active) {
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.speech_close)) }
+                }
+            }
+        },
+    )
+}
+
 private val RUNNING_GREEN = Color(0xFF7BC98F)
-private val TILE_WIDTH = 160.dp
-private val TILE_GAP = 8.dp
-private val TILE_ICON = 52.dp
-private val TILE_SHAPE = RoundedCornerShape(18.dp)
-private val TOOL_WIDTH = 84.dp
+private val ACTIVE_GREEN = Color(0xFF2E9E5B)
+private val ERROR_RED = Color(0xFFD64545)
+private val ICON_SIZE = 60.dp
+private val ICON_CELL = 80.dp
+private val ICON_SHAPE = RoundedCornerShape(16.dp)
+private val GRID_WIDTH = 600.dp
 private val TOOL_FILES = Color(0xFF3D7BD9)
 private val TOOL_CLEANUP = Color(0xFFD9822B)
 private val TOOL_UPDATES = Color(0xFF6B5BD2)

@@ -107,18 +107,15 @@
     <string name="background_recents_text">Swiping ReAnyPhone away in recent apps stops the agent. On many phones you can lock it there: hold its card and tap the lock.</string>
     <string name="back">Back</string>
     <string name="home_agents">Agents</string>
-    <string name="home_open">Open</string>
     <string name="home_install">Install</string>
     <string name="home_status_not_installed">Not installed</string>
     <string name="home_status_stopped">Stopped</string>
     <string name="home_status_starting">Starting…</string>
     <string name="home_status_running">Running</string>
     <string name="home_status_failed">Keeps stopping</string>
-    <string name="home_one_at_a_time">One agent runs at a time. Both keep their own chats and settings.</string>
     <string name="home_switch_title">Open %1$s?</string>
     <string name="home_switch_text">%1$s is running now and will stop: one agent runs at a time. Its unfinished commands end; its chats stay.</string>
     <string name="home_switch">Switch</string>
-    <string name="home_install_title">Install %1$s?</string>
     <string name="home_install_text">Downloads %1$s and needs about %2$s of free space. The agent you have stays.</string>
     <string name="settings_title">Settings</string>
     <string name="settings_agents">Agents</string>
@@ -140,7 +137,6 @@
     <string name="setup_speech_text">For the microphone button and for the agent: speech in audio and video becomes text, without the internet. You can add or remove models later on the home screen.</string>
     <string name="speech_gigaam_languages">Russian · English</string>
     <string name="speech_whisper_languages">Other languages</string>
-    <string name="speech_download">Download</string>
     <string name="speech_select">Use</string>
     <string name="speech_installed">Downloaded</string>
     <string name="speech_active">For the mic</string>
@@ -149,9 +145,7 @@
     <string name="speech_downloading">Downloading %1$s</string>
     <string name="speech_delete_title">Delete %1$s?</string>
     <string name="speech_delete_text">Frees %1$s. You can download it again at any time.</string>
-    <string name="home_voice">Speech recognition</string>
     <string name="home_voice_hint">The microphone on the agent\'s page uses the chosen model. GigaAM is faster and puts in punctuation.</string>
-    <string name="home_tools">Tools</string>
     <string name="jobs_channel">Downloads and updates</string>
     <string name="ok">OK</string>
     <string name="mic_start">Dictate</string>
@@ -233,4 +227,14 @@
     <string name="updates_update_text">The new version downloads from npm and installs next to the current one, which takes a few minutes. The current version stays, and you can go back to it.</string>
     <string name="updates_roll_back_title">Go back to %1$s %2$s?</string>
     <string name="updates_roll_back_text">The previous version takes the place of the current one. You can switch back the same way.</string>
+    <string name="home_not_installed_title">%1$s is not installed</string>
+    <string name="home_install_version">Version: %1$s</string>
+    <string name="home_latest_checking">Looking for the latest version…</string>
+    <string name="home_latest_unknown">Could not look for a newer version: no connection.</string>
+    <string name="home_latest_newer">npm already has %1$s: update to it after installing, in Updates.</string>
+    <string name="home_latest_same">This is the latest version.</string>
+    <string name="speech_details">%1$s · %2$s</string>
+    <string name="speech_in_use">Used by the microphone</string>
+    <string name="speech_download_size">Download · %1$s</string>
+    <string name="speech_close">Close</string>
 </resources>

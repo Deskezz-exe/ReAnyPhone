@@ -7,7 +7,8 @@ import io.github.deskezz_exe.reanyphone.R
 /**
  * The AI agents the app can run. [part] names the archive of the environment that holds the agent;
  * [versionCommand] checks inside Linux that it starts; [icon] is the agent's own app icon. The agent lives
- * in [optDir] inside Linux, installed from the npm package [npmPackage], and starts from [program] there.
+ * in [optDir] inside Linux, installed from the npm package [npmPackage], and starts from [program] there;
+ * [component] names its version in the environment's manifest.
  */
 enum class Agent(
     val id: String,
@@ -19,6 +20,7 @@ enum class Agent(
     val npmPackage: String,
     val optDir: String,
     val program: String,
+    val component: String,
 ) {
     OpenCode(
         "opencode",
@@ -31,6 +33,7 @@ enum class Agent(
         "@opencode/cli-linux-arm64",
         "/opt/opencode",
         "lib/node_modules/@opencode/cli-linux-arm64/bin/opencode",
+        "opencode",
     ),
     DeepSeek(
         "deepseek",
@@ -42,6 +45,7 @@ enum class Agent(
         "@deepseek-ai/dsh",
         "/opt/deepseek",
         "bin/dsh",
+        "dsh",
     ),
     ;
 

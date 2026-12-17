@@ -105,18 +105,15 @@
     <string name="background_recents_text">Если смахнуть ReAnyPhone из недавних, агент остановится. На многих телефонах его можно закрепить: удерживайте карточку и нажмите на замок.</string>
     <string name="back">Назад</string>
     <string name="home_agents">Агенты</string>
-    <string name="home_open">Открыть</string>
     <string name="home_install">Установить</string>
     <string name="home_status_not_installed">Не установлен</string>
     <string name="home_status_stopped">Остановлен</string>
     <string name="home_status_starting">Запускается…</string>
     <string name="home_status_running">Работает</string>
     <string name="home_status_failed">Не запускается</string>
-    <string name="home_one_at_a_time">Одновременно работает один агент. У каждого свои чаты и настройки.</string>
     <string name="home_switch_title">Открыть %1$s?</string>
     <string name="home_switch_text">Сейчас работает %1$s, он остановится: одновременно работает один агент. Его незаконченные команды прервутся, чаты сохранятся.</string>
     <string name="home_switch">Переключить</string>
-    <string name="home_install_title">Установить %1$s?</string>
     <string name="home_install_text">Скачается %1$s, нужно около %2$s свободного места. Установленный агент останется.</string>
     <string name="settings_title">Настройки</string>
     <string name="settings_agents">Агенты</string>
@@ -138,7 +135,6 @@
     <string name="setup_speech_text">Для кнопки микрофона и для агента: речь из аудио и видео превращается в текст без интернета. Модели можно добавить или удалить потом на главном экране.</string>
     <string name="speech_gigaam_languages">Русский · английский</string>
     <string name="speech_whisper_languages">Другие языки</string>
-    <string name="speech_download">Скачать</string>
     <string name="speech_select">Выбрать</string>
     <string name="speech_installed">Скачана</string>
     <string name="speech_active">Для микрофона</string>
@@ -147,9 +143,7 @@
     <string name="speech_downloading">Скачивается %1$s</string>
     <string name="speech_delete_title">Удалить %1$s?</string>
     <string name="speech_delete_text">Освободится %1$s. Скачать её снова можно в любой момент.</string>
-    <string name="home_voice">Распознавание речи</string>
     <string name="home_voice_hint">Микрофон на странице агента использует выбранную модель. GigaAM быстрее и сам ставит знаки препинания.</string>
-    <string name="home_tools">Инструменты</string>
     <string name="jobs_channel">Загрузки и обновления</string>
     <string name="ok">OK</string>
     <string name="mic_start">Диктовать</string>
@@ -231,4 +225,14 @@
     <string name="updates_update_text">Новая версия скачается из npm и встанет рядом с текущей, это займёт несколько минут. Текущая версия сохранится, к ней можно вернуться.</string>
     <string name="updates_roll_back_title">Вернуть %1$s %2$s?</string>
     <string name="updates_roll_back_text">Прежняя версия встанет на место текущей. Вернуть обратно можно так же.</string>
+    <string name="home_not_installed_title">%1$s не установлен</string>
+    <string name="home_install_version">Версия: %1$s</string>
+    <string name="home_latest_checking">Проверяю последнюю версию…</string>
+    <string name="home_latest_unknown">Не удалось проверить новую версию: нет связи.</string>
+    <string name="home_latest_newer">В npm уже есть %1$s: обновить до неё можно после установки, в «Обновлениях».</string>
+    <string name="home_latest_same">Это последняя версия.</string>
+    <string name="speech_details">%1$s · %2$s</string>
+    <string name="speech_in_use">Используется для микрофона</string>
+    <string name="speech_download_size">Скачать · %1$s</string>
+    <string name="speech_close">Закрыть</string>
 </resources>
