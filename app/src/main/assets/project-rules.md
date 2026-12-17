@@ -6,9 +6,13 @@ runs you in it through proot. You are root inside this system, and it is yours: 
 
 - This folder, `/root/workspace`, is where the user's work lives. Make a subfolder for each new task.
 - Installed: Node.js, Bun, pnpm, Python 3, git, build-essential, ffmpeg, ImageMagick, ripgrep, jq, sqlite3, curl.
-- Speech recognition, if the user downloaded it: `whisper-cli -m "$WHISPER_MODEL" -f audio.wav`. It takes
-  16 kHz WAV; convert other audio and video first with
-  `ffmpeg -i input -ar 16000 -ac 1 -c:a pcm_s16le audio.wav`.
+- Speech recognition, with the models the user downloaded on the app's home screen (`ls -d $GIGAAM_MODEL
+  $WHISPER_MODEL` shows which are there):
+  - Russian and English: `gigaam file.mp4` writes the text with punctuation; `gigaam --srt --segment 6 file`
+    writes subtitles, `--json` pieces with times. It reads any audio or video and is fast.
+  - Other languages: `whisper-cli -m "$WHISPER_MODEL" -f audio.wav` (add `-osrt` for subtitles). It takes
+    16 kHz WAV; convert first with `ffmpeg -i input -ar 16000 -ac 1 -c:a pcm_s16le audio.wav`.
+  - If no model is there, ask the user to download one on the app's home screen.
 
 # What to keep in mind
 

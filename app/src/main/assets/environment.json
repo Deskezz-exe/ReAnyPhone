@@ -1,33 +1,33 @@
 {
-  "version": 2,
+  "version": 3,
   "parts": {
     "base": {
-      "size": 466681911,
-      "sha256": "344fbc12196467ae66dc587078ed35dc366dd77c5eed1bb9d298675f5bb48567",
-      "unpackedSize": 1269354521,
+      "size": 466682159,
+      "sha256": "8a950b61cc0420ff90a67ce96100b5653efcf33f7945199b38cdb0096060c6a7",
+      "unpackedSize": 1269354595,
       "entries": 22468,
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v2/base-2-arm64.tar.gz"
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v3/base-3-arm64.tar.gz"
     },
     "opencode": {
-      "size": 131744672,
-      "sha256": "b3408f0b43fe706ef103d6ce10e04fc284f3ab14c81898ee5e321caca1aa9a3a",
+      "size": 131744678,
+      "sha256": "22105c9bfb3c489c3e5fb9f8d0956adc6beb47782f3300a34b19552ee27b183b",
       "unpackedSize": 267832551,
       "entries": 9,
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v2/opencode-2-arm64.tar.gz"
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v3/opencode-3-arm64.tar.gz"
     },
     "deepseek": {
-      "size": 227255743,
-      "sha256": "4d68c91b300beeec569eb01c5706aafb1438b8e1ab2dc84e7f7c3b1af8f59fab",
-      "unpackedSize": 732868366,
-      "entries": 48490,
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v2/deepseek-2-arm64.tar.gz"
+      "size": 227271430,
+      "sha256": "31166c91d41c9bb784ec81165b30ff1612f49a5da127a947a9b060db4eb46927",
+      "unpackedSize": 732860172,
+      "entries": 48496,
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v3/deepseek-3-arm64.tar.gz"
     },
     "whisper": {
-      "size": 5671372,
-      "sha256": "4af75f0461b453974495893db98f913f30173ba9380d1561bd9cc7f960a01181",
-      "unpackedSize": 13702398,
-      "entries": 68,
-      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v2/whisper-2-arm64.tar.gz"
+      "size": 20021240,
+      "sha256": "e8892f3a3076c792a622c01ab21e25d56b54b250edff3033c3c332959d7cd7a0",
+      "unpackedSize": 56779603,
+      "entries": 110,
+      "url": "https://github.com/Deskezz-exe/ReAnyPhone/releases/download/env-v3/whisper-3-arm64.tar.gz"
     }
   },
   "components": {
@@ -37,6 +37,7 @@
     "pnpm": "11.29.1",
     "opencode": "2.5.1",
     "dsh": "0.3.0-rc.2",
-    "whisper.cpp": "v1.9.6"
+    "whisper.cpp": "v1.9.6",
+    "sherpa-onnx": "2.0.4"
   }
 }
