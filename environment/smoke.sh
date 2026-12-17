@@ -45,7 +45,12 @@ case "$1" in
     mkdir -p /tmp/work && cd /tmp/work
     dsh --profile web --no-open --port 3080 >/tmp/server.log 2>&1 &
     await_server http://127.0.0.1:3080/ /tmp/server.log
-    grep -m1 'dsh web:' /tmp/server.log | sed 's/token=[^&]*/token=…/'
+    # The server may answer a moment before it prints its address.
+    for _ in $(seq 1 30); do
+      grep -q 'dsh web:' /tmp/server.log && break
+      sleep 1
+    done
+    grep -m1 'dsh web:' /tmp/server.log | sed 's/token=[^&]*/token=…/' || { cat /tmp/server.log; exit 1; }
     ;;
   whisper)
     whisper-cli --help >/dev/null
