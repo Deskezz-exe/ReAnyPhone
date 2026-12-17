@@ -25,8 +25,9 @@ import java.net.URL
 import java.util.UUID
 
 /**
- * Turns the microphone's recordings into text with a server inside Linux that keeps the model in memory.
- * The server starts on first use and stops after [IDLE_MS] without use, which gives its memory back.
+ * Turns the microphone's recordings into text with a server inside Linux. The server starts while the user
+ * speaks and stops as soon as the text is ready, which gives its memory back; loading the model again takes
+ * a moment only. A recording that is never sent still frees it after [UNUSED_MS].
  */
 class SpeechServer(private val linux: LinuxEnvironment) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -53,10 +54,11 @@ class SpeechServer(private val linux: LinuxEnvironment) {
         try {
             withContext(Dispatchers.IO) { request(running, wav) }
         } finally {
-            scheduleStop()
+            stopNow()
         }
     }
 
+    /** Stops the server now, for example when the recording was too short to send. */
     fun stop() {
         scope.launch { lock.withLock { stopNow() } }
     }
@@ -86,7 +88,7 @@ class SpeechServer(private val linux: LinuxEnvironment) {
             stopNow()
             throw IOException("The speech server did not start\n" + synchronized(log) { log.joinToString("\n") })
         }
-        scheduleStop()
+        stopUnused()
         return running
     }
 
@@ -99,10 +101,10 @@ class SpeechServer(private val linux: LinuxEnvironment) {
         server = null
     }
 
-    private fun scheduleStop() {
+    private fun stopUnused() {
         idle?.cancel()
         idle = scope.launch {
-            delay(IDLE_MS)
+            delay(UNUSED_MS)
             lock.withLock {
                 // This job is done waiting; stopping must not cancel it halfway.
                 idle = null
@@ -184,7 +186,8 @@ class SpeechServer(private val linux: LinuxEnvironment) {
 
     companion object {
         private const val TAG = "SpeechServer"
-        private const val IDLE_MS = 5 * 60 * 1000L
+        /** Longer than the longest recording, so that the server waits for it. */
+        private const val UNUSED_MS = 6 * 60 * 1000L
         private const val START_TIMEOUT_MS = 120_000L
         private const val REQUEST_TIMEOUT_MS = 300_000
         private const val POLL_MS = 300L

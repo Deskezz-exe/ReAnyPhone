@@ -97,6 +97,8 @@ fun MicButton(viewModel: AppViewModel, onText: (String) -> Unit) {
                 if (wav.size > MIN_BYTES) {
                     val text = viewModel.speechServer.transcribe(chosen, wav)
                     if (text.isNotBlank()) onText(text)
+                } else {
+                    viewModel.speechServer.stop()
                 }
             } catch (e: CancellationException) {
                 throw e
