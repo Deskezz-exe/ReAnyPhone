@@ -1,0 +1,4 @@
+#!/bin/sh
+# sherpa-onnx loads ONNX Runtime from its own folder.
+export LD_LIBRARY_PATH="/opt/speech/node_modules/sherpa-onnx-linux-arm64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec node /opt/speech/gigaam.mjs "$@"

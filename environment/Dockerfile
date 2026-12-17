@@ -2,7 +2,7 @@
 #   base      Debian with Node.js, Bun, pnpm, Python, ffmpeg and common tools; always installed
 #   opencode  the OpenCode agent, in /opt/opencode
 #   deepseek  the DeepSeek Harness agent, in /opt/deepseek
-#   whisper   whisper.cpp speech recognition, in /opt/whisper
+#   whisper   speech recognition: whisper.cpp in /opt/whisper, GigaAM through sherpa-onnx in /opt/speech
 ARG DEBIAN_IMAGE
 
 FROM ${DEBIAN_IMAGE} AS base
@@ -70,7 +70,7 @@ RUN git clone --depth 1 --branch "${WHISPER_VERSION}" https://github.com/ggml-or
 RUN cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/whisper \
       -DCMAKE_INSTALL_RPATH='$ORIGIN/../lib' -DBUILD_SHARED_LIBS=ON \
       -DGGML_NATIVE=OFF -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_OPENMP=OFF \
-      -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=OFF \
+      -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=ON -DWHISPER_BUILD_SERVER=ON \
  && cmake --build /build -j"$(nproc)" \
  && cmake --install /build \
  && mkdir -p /opt/whisper/share \
@@ -78,5 +78,12 @@ RUN cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/o
  && cp /src/LICENSE /opt/whisper/share/LICENSE
 
 FROM base AS whisper
+ARG SHERPA_ONNX_VERSION
 COPY --from=whisper-build /opt/whisper /opt/whisper
-RUN ln -s /opt/whisper/bin/whisper-cli /usr/local/bin/whisper-cli
+COPY speech/ /opt/speech/
+RUN npm install --prefix /opt/speech --no-audit --no-fund --omit=dev "sherpa-onnx-node@${SHERPA_ONNX_VERSION}" \
+ && npm cache clean --force && rm -rf /root/.npm /tmp/* \
+ && chmod +x /opt/speech/bin/* \
+ && ln -s /opt/whisper/bin/whisper-cli /usr/local/bin/whisper-cli \
+ && ln -s /opt/whisper/bin/whisper-server /usr/local/bin/whisper-server \
+ && ln -s /opt/speech/bin/gigaam /usr/local/bin/gigaam

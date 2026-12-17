@@ -14,7 +14,7 @@ declare -A ONLY=(
   [base]=""
   [opencode]="opt/opencode usr/local/bin/opencode"
   [deepseek]="opt/deepseek usr/local/bin/dsh"
-  [whisper]="opt/whisper usr/local/bin/whisper-cli"
+  [whisper]="opt/whisper opt/speech usr/local/bin/whisper-cli usr/local/bin/whisper-server usr/local/bin/gigaam"
 )
 
 for part in base opencode deepseek whisper; do
@@ -22,7 +22,8 @@ for part in base opencode deepseek whisper; do
   docker build --platform linux/arm64 --target "$part" --tag "$tag" \
     --build-arg DEBIAN_IMAGE --build-arg NODE_VERSION --build-arg NODE_SHA256 \
     --build-arg BUN_VERSION --build-arg BUN_SHA256 --build-arg PNPM_VERSION \
-    --build-arg OPENCODE_VERSION --build-arg DSH_VERSION --build-arg WHISPER_VERSION .
+    --build-arg OPENCODE_VERSION --build-arg DSH_VERSION --build-arg WHISPER_VERSION \
+    --build-arg SHERPA_ONNX_VERSION .
   docker run --rm -v "$PWD/smoke.sh:/smoke.sh:ro" "$tag" bash /smoke.sh "$part"
 
   only=()
@@ -56,6 +57,7 @@ manifest = {
         "opencode": os.environ["OPENCODE_VERSION"],
         "dsh": os.environ["DSH_VERSION"],
         "whisper.cpp": os.environ["WHISPER_VERSION"],
+        "sherpa-onnx": os.environ["SHERPA_ONNX_VERSION"],
     },
 }
 text = json.dumps(manifest, indent=2) + "\n"
