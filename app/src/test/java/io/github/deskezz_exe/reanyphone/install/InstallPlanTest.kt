@@ -89,17 +89,17 @@ class InstallPlanTest {
     }
 
     @Test
-    fun `an older system is installed again with every part it had`() {
+    fun `an older system is installed again with only what the user chose`() {
         val plan = InstallPlan(
             manifest,
             Selection(Agent.OpenCode),
             paths(),
-            InstalledParts(2, setOf("base", "opencode", "deepseek")),
+            InstalledParts(2, setOf("base", "opencode", "deepseek", "whisper")),
         )
 
         assertTrue(plan.replacesLinux)
-        assertEquals(listOf("base", "opencode", "deepseek"), plan.parts)
-        assertEquals(listOf("base", "opencode", "deepseek"), plan.tasks.filterIsInstance<InstallTask.Unpack>().map { it.part })
+        assertEquals(listOf("base", "opencode"), plan.parts)
+        assertEquals(listOf("base", "opencode"), plan.tasks.filterIsInstance<InstallTask.Unpack>().map { it.part })
     }
 
     @Test

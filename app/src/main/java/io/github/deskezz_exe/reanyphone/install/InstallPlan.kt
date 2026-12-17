@@ -7,6 +7,7 @@ import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
 import io.github.deskezz_exe.reanyphone.setup.RemoteFile
 import io.github.deskezz_exe.reanyphone.setup.Selection
+import io.github.deskezz_exe.reanyphone.setup.SpeechModel
 import java.io.File
 
 /** Text of a step for the screen: a string resource and the value it may take. */
@@ -35,20 +36,25 @@ class InstallPlan(
     paths: LinuxPaths,
     installed: InstalledParts?,
 ) {
+    /** The whole system is unpacked again when there is none of this version yet. */
+    val replacesLinux: Boolean =
+        installed == null || installed.version != manifest.version || EnvironmentManifest.BASE !in installed.parts
+
     /**
-     * Parts of the environment to have after the installation, base first: what the selection needs and
-     * whatever is installed already, such as the other agent.
+     * Parts of the environment to have after the installation, base first. A new system gets what the user
+     * chose, and the speech programs if a model is on the device already; an agent added to the system of
+     * this version keeps what is there, such as the other agent.
      */
     val parts: List<String> = buildList {
         add(EnvironmentManifest.BASE)
         add(selection.agent.part)
-        if (selection.speech.isNotEmpty()) add(EnvironmentManifest.WHISPER)
-        installed?.parts.orEmpty().filter { it in manifest.parts }.sorted().forEach { if (it !in this) add(it) }
+        if (selection.speech.isNotEmpty() || SpeechModel.entries.any { it.isInstalled(paths) }) {
+            add(EnvironmentManifest.WHISPER)
+        }
+        if (!replacesLinux) {
+            installed?.parts.orEmpty().filter { it in manifest.parts }.sorted().forEach { if (it !in this) add(it) }
+        }
     }
-
-    /** The whole system is unpacked again when there is none of this version yet. */
-    val replacesLinux: Boolean =
-        installed == null || installed.version != manifest.version || EnvironmentManifest.BASE !in installed.parts
 
     /** Parts to download and unpack: all of them for a new system, otherwise only the missing ones. */
     val added: List<String> = if (replacesLinux) parts else parts - installed?.parts.orEmpty()

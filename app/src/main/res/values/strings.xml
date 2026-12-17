@@ -36,11 +36,11 @@
     <string name="install_details">Details</string>
     <string name="step_download_base">Download Debian Linux and tools</string>
     <string name="step_download_agent">Download %1$s</string>
-    <string name="step_download_whisper">Download whisper.cpp</string>
+    <string name="step_download_whisper">Download the speech recognition programs</string>
     <string name="step_download_model">Download the %1$s speech model</string>
     <string name="step_unpack_base">Unpack Linux</string>
     <string name="step_unpack_agent">Install %1$s</string>
-    <string name="step_unpack_whisper">Install whisper.cpp</string>
+    <string name="step_unpack_whisper">Install the speech recognition programs</string>
     <string name="step_check">Check that everything starts</string>
     <string name="install_channel">Installation</string>
     <string name="install_notification_title">Installing ReAnyPhone</string>

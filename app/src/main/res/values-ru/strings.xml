@@ -34,11 +34,11 @@
     <string name="install_details">Подробности</string>
     <string name="step_download_base">Скачать Debian Linux и инструменты</string>
     <string name="step_download_agent">Скачать %1$s</string>
-    <string name="step_download_whisper">Скачать whisper.cpp</string>
+    <string name="step_download_whisper">Скачать программы распознавания речи</string>
     <string name="step_download_model">Скачать модель распознавания речи %1$s</string>
     <string name="step_unpack_base">Распаковать Linux</string>
     <string name="step_unpack_agent">Установить %1$s</string>
-    <string name="step_unpack_whisper">Установить whisper.cpp</string>
+    <string name="step_unpack_whisper">Установить программы распознавания речи</string>
     <string name="step_check">Проверить, что всё запускается</string>
     <string name="install_channel">Установка</string>
     <string name="install_notification_title">Установка ReAnyPhone</string>
