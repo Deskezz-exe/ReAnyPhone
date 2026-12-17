@@ -2,6 +2,8 @@ package io.github.deskezz_exe.reanyphone.ui
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -16,6 +18,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -69,6 +72,7 @@ import io.github.deskezz_exe.reanyphone.setup.Agent
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /** The agent's own web interface, served from inside the phone's Linux, under a bar with the way back home. */
 @Composable
@@ -79,6 +83,9 @@ fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
     val state = if (running == agent) serverState else AgentState.Starting
     val memory by viewModel.memory.collectAsStateWithLifecycle()
     var optimizing by remember { mutableStateOf(false) }
+    // The agent's page while it is open, for the microphone to type into.
+    var page by remember { mutableStateOf<WebView?>(null) }
+    val context = LocalContext.current
     LaunchedEffect(agent) { viewModel.ensureRunning(agent) }
     LifecycleResumeEffect(Unit) {
         viewModel.applyPhoneFiles()
@@ -95,9 +102,13 @@ fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            MicButton(viewModel) { text ->
+                val open = page
+                if (open != null) open.insertText(text) { copyText(context, text) } else copyText(context, text)
+            }
             MemoryChip(memory, attention = false, showLabel = width >= WIDE_WIDTH) { optimizing = true }
         }
-        Box(Modifier.fillMaxWidth().weight(1f)) { AgentContent(viewModel, agent, state) }
+        Box(Modifier.fillMaxWidth().weight(1f)) { AgentContent(viewModel, agent, state) { page = it } }
     }
     if (optimizing) {
         OptimizeSheet(
@@ -124,14 +135,16 @@ internal fun openFirst(context: Context, intents: List<Intent>) {
 }
 
 @Composable
-private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentState) {
+private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentState, onPage: (WebView?) -> Unit) {
     val light by viewModel.settings.lightAgentPage.collectAsState()
     when (val s = state) {
         is AgentState.Ready -> {
             // A page closed in the background comes back as a new one, opened on the same address.
             var generation by remember { mutableIntStateOf(0) }
             key(generation) {
-                AgentWeb(s.url, s.login, closeInBackground = light, onBack = viewModel::showHome) { generation++ }
+                AgentWeb(s.url, s.login, closeInBackground = light, onBack = viewModel::showHome, onPage = onPage) {
+                    generation++
+                }
             }
         }
         AgentState.Starting -> Starting(
@@ -222,6 +235,7 @@ private fun AgentWeb(
     login: Login?,
     closeInBackground: Boolean,
     onBack: () -> Unit,
+    onPage: (WebView?) -> Unit,
     onClosed: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -261,6 +275,7 @@ private fun AgentWeb(
     fun close() {
         if (closed) return
         closed = true
+        onPage(null)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) webView.webViewRenderProcess?.terminate()
         (webView.parent as? ViewGroup)?.removeView(webView)
         webView.destroy()
@@ -291,7 +306,10 @@ private fun AgentWeb(
             return true
         }
     }
-    LaunchedEffect(url, login) { webView.loadUrl(pageUrl(url, login)) }
+    LaunchedEffect(url, login) {
+        webView.loadUrl(pageUrl(url, login))
+        onPage(webView)
+    }
     val scope = rememberCoroutineScope()
     LifecycleStartEffect(webView, closeInBackground) {
         if (!closed) {
@@ -331,6 +349,47 @@ private fun AgentWeb(
     }
     AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
 }
+
+/**
+ * Types [text] where the page's cursor is, as if from the keyboard, so that the page notices. With no text
+ * field focused it uses the first one on the page; with none at all, [fallback] gets the job.
+ */
+private fun WebView.insertText(text: String, fallback: () -> Unit) {
+    evaluateJavascript(INSERT_TEXT.replace("%TEXT%", JSONObject.quote(text))) { result ->
+        if (result?.contains("ok") != true) fallback()
+    }
+}
+
+/** Puts [text] on the clipboard for the user to paste, where the page cannot take it. */
+private fun copyText(context: Context, text: String) {
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("ReAnyPhone", text))
+    Toast.makeText(context, R.string.mic_copied, Toast.LENGTH_LONG).show()
+}
+
+private const val INSERT_TEXT = """
+(function (text) {
+  var field = document.activeElement;
+  var usable = function (el) {
+    return el && (el.isContentEditable || el.tagName === 'TEXTAREA' ||
+      (el.tagName === 'INPUT' && /^(text|search)?${'$'}/i.test(el.type || '')));
+  };
+  if (!usable(field)) {
+    field = document.querySelector('textarea, [contenteditable="true"], [contenteditable=""]');
+    if (!field) return 'none';
+    field.focus();
+  }
+  if (document.execCommand('insertText', false, text)) return 'ok';
+  if ('value' in field) {
+    var start = field.selectionStart == null ? field.value.length : field.selectionStart;
+    var end = field.selectionEnd == null ? start : field.selectionEnd;
+    var setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set;
+    setter.call(field, field.value.slice(0, start) + text + field.value.slice(end));
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    return 'ok';
+  }
+  return 'none';
+})(%TEXT%)
+"""
 
 /** The page's pending request for files; the picker answers it. */
 private class FileRequests {

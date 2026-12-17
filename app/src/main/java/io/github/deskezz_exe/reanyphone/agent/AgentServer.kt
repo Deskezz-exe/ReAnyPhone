@@ -155,7 +155,7 @@ class AgentServer(
         workspace.mkdirs()
         val phoneRules = if (phoneFiles) PHONE_FILES_ON else PHONE_FILES_OFF
         File(workspace, "AGENTS.md").writeText(rules().trimEnd() + "\n\n" + phoneRules)
-        GuestSetup.writeEnvironment(paths, selection)
+        GuestSetup.writeEnvironment(paths)
         when (selection.agent) {
             Agent.OpenCode -> writeOnce(".config/opencode/opencode.jsonc", OPENCODE_SETTINGS)
             Agent.DeepSeek -> writeOnce(".dsh/cordis.patch.yml", DSH_SETTINGS)

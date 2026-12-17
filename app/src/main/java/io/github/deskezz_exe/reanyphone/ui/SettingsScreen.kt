@@ -98,6 +98,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 HorizontalDivider()
                 Section(stringResource(R.string.settings_about))
                 Hint(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, viewModel.installer.manifest.version))
+                TextButton(onClick = viewModel::showUpdates) { Text(stringResource(R.string.updates_title)) }
                 TextButton(
                     onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, REPOSITORY.toUri())) },
                 ) { Text(stringResource(R.string.settings_source)) }

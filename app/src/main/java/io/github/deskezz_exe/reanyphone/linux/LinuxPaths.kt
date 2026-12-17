@@ -24,8 +24,6 @@ class LinuxPaths(val nativeLibraryDir: File, val home: File, val userHome: File)
     /** What the app writes into the guest's /etc/reanyphone. */
     val config get() = File(rootfs, GUEST_CONFIG.removePrefix("/"))
 
-    /** Speech recognition models; inside the user's home, so that they outlive an update of Linux. */
-    val whisperModels = File(userHome, GUEST_WHISPER_MODELS.removePrefix("$GUEST_HOME/"))
 
     companion object {
         /**
@@ -38,7 +36,9 @@ class LinuxPaths(val nativeLibraryDir: File, val home: File, val userHome: File)
         /** Where the phone's shared storage shows inside, when the user lets the agent see it. */
         @Suppress("SdCardPath") // A path inside the guest, where Linux programs expect it.
         const val GUEST_PHONE = "/sdcard"
+        /** Speech recognition models; inside the user's home, so that they outlive an update of Linux. */
         const val GUEST_WHISPER_MODELS = "$GUEST_HOME/.local/share/whisper"
+        const val GUEST_GIGAAM_MODEL = "$GUEST_HOME/.local/share/gigaam/v4-ru-en"
 
         fun of(context: Context) = LinuxPaths(
             nativeLibraryDir = File(context.applicationInfo.nativeLibraryDir),

@@ -11,6 +11,20 @@ class AppSettings(context: Context) {
     private val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val _lightAgentPage = MutableStateFlow(preferences.getBoolean(LIGHT_AGENT_PAGE, true))
     private val _startOnOpen = MutableStateFlow(preferences.getBoolean(START_ON_OPEN, true))
+    private val _speechModel = MutableStateFlow(preferences.getString(SPEECH_MODEL, null))
+
+    /** The id of the speech model the user picked for the microphone, or null before the first pick. */
+    val speechModel: StateFlow<String?> = _speechModel.asStateFlow()
+
+    fun setSpeechModel(id: String) {
+        preferences.edit { putString(SPEECH_MODEL, id) }
+        _speechModel.value = id
+    }
+
+    /** When the app last asked GitHub for a newer version, by the wall clock. */
+    var lastUpdateCheck: Long
+        get() = preferences.getLong(LAST_UPDATE_CHECK, 0)
+        set(value) = preferences.edit { putLong(LAST_UPDATE_CHECK, value) }
 
     /** Close the agent's page after a while in the background, to give its memory back. */
     val lightAgentPage: StateFlow<Boolean> = _lightAgentPage.asStateFlow()
@@ -37,5 +51,7 @@ class AppSettings(context: Context) {
         const val LIGHT_AGENT_PAGE = "light_agent_page"
         const val START_ON_OPEN = "start_on_open"
         const val STARTUP_PREFIX = "startup_ms_"
+        const val SPEECH_MODEL = "speech_model"
+        const val LAST_UPDATE_CHECK = "last_update_check"
     }
 }

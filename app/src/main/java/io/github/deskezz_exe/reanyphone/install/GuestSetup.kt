@@ -1,7 +1,7 @@
 package io.github.deskezz_exe.reanyphone.install
 
 import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
-import io.github.deskezz_exe.reanyphone.setup.Selection
+import io.github.deskezz_exe.reanyphone.setup.SpeechModel
 import java.io.File
 
 /** What is installed in the guest system, as the app wrote it into /etc/reanyphone/installed. */
@@ -19,10 +19,14 @@ object GuestSetup {
         file.writeText("version=${installed.version}\nparts=${installed.parts.sorted().joinToString(",")}\n")
     }
 
-    /** Variables every shell of the guest reads, see environment/reanyphone.sh. */
-    fun writeEnvironment(paths: LinuxPaths, selection: Selection) {
+    /**
+     * Variables every shell of the guest reads, see environment/reanyphone.sh: where the speech models are,
+     * whether they are downloaded yet or not.
+     */
+    fun writeEnvironment(paths: LinuxPaths) {
         val text = buildString {
-            selection.whisper?.let { append("export WHISPER_MODEL=${LinuxPaths.GUEST_WHISPER_MODELS}/${it.file}\n") }
+            append("export WHISPER_MODEL=${SpeechModel.Whisper.guestPath}\n")
+            append("export GIGAAM_MODEL=${SpeechModel.GigaAM.guestPath}\n")
         }
         paths.config.mkdirs()
         File(paths.config, ENVIRONMENT).writeText(text)

@@ -21,9 +21,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,7 +43,7 @@ import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
 import io.github.deskezz_exe.reanyphone.setup.Selection
-import io.github.deskezz_exe.reanyphone.setup.WhisperModel
+import io.github.deskezz_exe.reanyphone.setup.SpeechModel
 
 /** The first screen: which agent to install and whether to add speech recognition. */
 @Composable
@@ -52,15 +52,16 @@ fun SetupScreen(viewModel: AppViewModel, onExit: () -> Unit) {
     val manifest = viewModel.installer.manifest
     val last = remember { viewModel.lastSelection }
     var agentId by rememberSaveable { mutableStateOf(last?.agent?.id) }
-    var whisperOn by rememberSaveable { mutableStateOf(last == null || last.whisper != null) }
-    var modelId by rememberSaveable { mutableStateOf((last?.whisper ?: WhisperModel.Default).id) }
+    var speechIds by rememberSaveable {
+        mutableStateOf(SpeechModel.format(last?.speech ?: setOf(SpeechModel.GigaAM)))
+    }
     val agent = Agent.byId(agentId)
-    val model = WhisperModel.byId(modelId) ?: WhisperModel.Default
-    val selection = agent?.let { Selection(it, model.takeIf { whisperOn }) }
+    val speech = SpeechModel.parse(speechIds)
+    val selection = agent?.let { Selection(it, speech) }
 
     val base = manifest.part(EnvironmentManifest.BASE).size
     val toDownload = selection?.let { viewModel.plan(it).downloadSize }
-        ?: (base + if (whisperOn) manifest.part(EnvironmentManifest.WHISPER).size + model.size else 0)
+        ?: (base + if (speech.isEmpty()) 0 else manifest.part(EnvironmentManifest.WHISPER).size + speech.sumOf { it.size })
     val plan = selection?.let(viewModel::plan)
     val free = remember { viewModel.freeSpace() }
     val needed = plan?.let { it.requiredSpace - viewModel.alreadyDownloaded(it) }
@@ -99,46 +100,36 @@ fun SetupScreen(viewModel: AppViewModel, onExit: () -> Unit) {
                 color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        Modifier.fillMaxWidth().toggleable(whisperOn, role = Role.Switch) { whisperOn = it },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            stringResource(R.string.whisper_switch),
-                            Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Spacer(Modifier.size(12.dp))
-                        Switch(checked = whisperOn, onCheckedChange = null)
-                    }
+                    Text(stringResource(R.string.setup_speech), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        stringResource(R.string.whisper_description),
+                        stringResource(R.string.setup_speech_text),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (whisperOn) {
-                        WhisperModel.entries.forEach { option ->
-                            Row(
-                                Modifier.fillMaxWidth()
-                                    .selectable(option == model, role = Role.RadioButton) { modelId = option.id }
-                                    .padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(selected = option == model, onClick = null)
-                                Spacer(Modifier.size(12.dp))
-                                Text(option.title, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    " · " + stringResource(option.quality),
-                                    Modifier.weight(1f),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    context.size(option.size + manifest.part(EnvironmentManifest.WHISPER).size),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                    SpeechModel.entries.forEach { option ->
+                        val checked = option in speech
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .toggleable(checked, role = Role.Checkbox) {
+                                    speechIds = SpeechModel.format(if (it) speech + option else speech - option)
+                                }
+                                .padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = null)
+                            Spacer(Modifier.size(12.dp))
+                            Text(option.title, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                " · " + stringResource(option.languages),
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                context.size(option.size),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }

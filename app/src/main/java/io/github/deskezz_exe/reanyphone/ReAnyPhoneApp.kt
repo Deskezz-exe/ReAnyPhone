@@ -9,10 +9,16 @@ import io.github.deskezz_exe.reanyphone.setup.AppSettings
 import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
 import io.github.deskezz_exe.reanyphone.setup.PhoneFiles
 import io.github.deskezz_exe.reanyphone.setup.SelectionStore
+import io.github.deskezz_exe.reanyphone.files.Cleanup
+import io.github.deskezz_exe.reanyphone.speech.SpeechModels
+import io.github.deskezz_exe.reanyphone.speech.SpeechServer
+import io.github.deskezz_exe.reanyphone.system.BackgroundJobs
 import io.github.deskezz_exe.reanyphone.system.BackgroundWork
+import io.github.deskezz_exe.reanyphone.update.AgentUpdates
+import io.github.deskezz_exe.reanyphone.update.AppUpdates
 import io.github.deskezz_exe.reanyphone.system.MemoryMonitor
 
-/** Holds the parts of the app that live as long as its process: the installer and the agent. */
+/** Holds the parts of the app that live as long as its process: the installer, the agent and the rest. */
 class ReAnyPhoneApp : Application() {
     /** Whether the last agent was started on opening; once per run of the app. */
     var warmedUp = false
@@ -24,6 +30,12 @@ class ReAnyPhoneApp : Application() {
     val installer by lazy { Installer(paths, linux, EnvironmentManifest.load(this)) }
     val memoryMonitor by lazy { MemoryMonitor(this, paths) }
     val backgroundWork by lazy { BackgroundWork(this) }
+    val jobs by lazy { BackgroundJobs(this) }
+    val speechModels by lazy { SpeechModels(this, paths, linux, installer, settings, jobs) }
+    val speechServer by lazy { SpeechServer(linux) }
+    val cleanup by lazy { Cleanup(paths) }
+    val appUpdates by lazy { AppUpdates(this, settings, jobs) }
+    val agentUpdates by lazy { AgentUpdates(this, paths, linux, jobs) }
     val agentServer by lazy {
         AgentServer(
             paths,

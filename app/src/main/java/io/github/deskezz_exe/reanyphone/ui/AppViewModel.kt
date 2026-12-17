@@ -12,7 +12,12 @@ import io.github.deskezz_exe.reanyphone.install.InstallPlan
 import io.github.deskezz_exe.reanyphone.install.InstallService
 import io.github.deskezz_exe.reanyphone.install.InstallState
 import io.github.deskezz_exe.reanyphone.setup.Agent
+import io.github.deskezz_exe.reanyphone.files.CleanupItem
+import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
 import io.github.deskezz_exe.reanyphone.setup.Selection
+import io.github.deskezz_exe.reanyphone.setup.SpeechModel
+import java.io.File
+import kotlinx.coroutines.withContext
 import io.github.deskezz_exe.reanyphone.system.AppProcess
 import io.github.deskezz_exe.reanyphone.system.MemorySnapshot
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +38,9 @@ sealed interface Screen {
     data object Install : Screen
     data object Home : Screen
     data object Settings : Screen
+    data object Files : Screen
+    data object Cleanup : Screen
+    data object Updates : Screen
     data class AgentPage(val agent: Agent) : Screen
 }
 
@@ -80,9 +88,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         page.value = Screen.Settings
     }
 
+    fun showFiles() {
+        page.value = Screen.Files
+    }
+
+    fun showCleanup() {
+        page.value = Screen.Cleanup
+    }
+
+    fun showUpdates() {
+        page.value = Screen.Updates
+    }
+
     /** Opens [agent]'s page; the agent starts there, or replaces the other one if that runs. */
     fun openAgent(agent: Agent) {
-        app.selections.save(Selection(agent, lastSelection?.whisper))
+        app.selections.save(Selection(agent, lastSelection?.speech.orEmpty()))
         page.value = Screen.AgentPage(agent)
     }
 
@@ -105,13 +125,64 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun warmUp() {
         if (app.warmedUp) return
         app.warmedUp = true
+        viewModelScope.launch { appUpdates.checkDaily() }
         val agent = lastSelection?.agent ?: return
         if (!settings.startOnOpen.value || agentServer.agent.value != null) return
         if (agent in installer.installedAgents()) AgentService.start(app)
     }
 
+    // Speech recognition
+
+    val speechModels = app.speechModels
+    val speechServer = app.speechServer
+
+    fun refreshSpeechModels() {
+        viewModelScope.launch { speechModels.refresh() }
+    }
+
+    fun deleteSpeechModel(model: SpeechModel) {
+        viewModelScope.launch {
+            speechServer.stop()
+            speechModels.delete(model)
+        }
+    }
+
+    /** Work that goes on in the background, such as downloads; shown in a notification too. */
+    val jobs = app.jobs.jobs
+
+    // Files and cleanup
+
+    val userHome: File get() = app.paths.userHome
+    val workspace: File get() = File(app.paths.userHome, LinuxPaths.GUEST_WORKSPACE.removePrefix("${LinuxPaths.GUEST_HOME}/"))
+
+    suspend fun scanCleanup(): List<CleanupItem> = withContext(Dispatchers.IO) {
+        val busy = installer.isRunning || app.jobs.jobs.value.keys.any { it.startsWith("model:") }
+        app.cleanup.scan(downloadsBusy = busy)
+    }
+
+    /** Deletes [items]; an agent that may use them restarts afterwards. Returns the bytes freed. */
+    suspend fun clean(items: List<CleanupItem>): Long {
+        val freed = withContext(Dispatchers.IO) { app.cleanup.clean(items) }
+        if (items.any { it.touchesAgent } && agentServer.agent.value != null) AgentService.restart(app)
+        speechModels.refresh()
+        return freed
+    }
+
+    // Updates
+
+    val appUpdates = app.appUpdates
+    val agentUpdates = app.agentUpdates
+
+    /** A newer version of the app is out. */
+    val appUpdateAvailable: StateFlow<Boolean> = appUpdates.latest.map { appUpdates.isNewer(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun checkForUpdates() {
+        viewModelScope.launch { appUpdates.check() }
+    }
+
     /** Installs [agent] next to what is installed already; its page opens when it is ready. */
-    fun installAgent(agent: Agent) = install(Selection(agent, lastSelection?.whisper))
+    fun installAgent(agent: Agent) = install(Selection(agent))
 
     fun plan(selection: Selection): InstallPlan = installer.plan(selection)
 

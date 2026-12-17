@@ -5,6 +5,7 @@ import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
 import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
+import io.github.deskezz_exe.reanyphone.setup.RemoteFile
 import io.github.deskezz_exe.reanyphone.setup.Selection
 import java.io.File
 
@@ -14,14 +15,10 @@ data class StepLabel(@StringRes val text: Int, val argument: String? = null)
 sealed interface InstallTask {
     val label: StepLabel
 
-    /** Downloads [url] into [target] and checks it against [sha256]. */
-    data class Download(
-        override val label: StepLabel,
-        val url: String,
-        val size: Long,
-        val sha256: String,
-        val target: File,
-    ) : InstallTask
+    /** Downloads [files], each into its target, and checks them against their checksums. */
+    data class Download(override val label: StepLabel, val files: List<Pair<RemoteFile, File>>) : InstallTask {
+        val size: Long get() = files.sumOf { it.first.size }
+    }
 
     /** Unpacks [archive] into the new system. */
     data class Unpack(override val label: StepLabel, val part: String, val archive: File, val entries: Int) :
@@ -45,7 +42,7 @@ class InstallPlan(
     val parts: List<String> = buildList {
         add(EnvironmentManifest.BASE)
         add(selection.agent.part)
-        if (selection.whisper != null) add(EnvironmentManifest.WHISPER)
+        if (selection.speech.isNotEmpty()) add(EnvironmentManifest.WHISPER)
         installed?.parts.orEmpty().filter { it in manifest.parts }.sorted().forEach { if (it !in this) add(it) }
     }
 
@@ -56,23 +53,18 @@ class InstallPlan(
     /** Parts to download and unpack: all of them for a new system, otherwise only the missing ones. */
     val added: List<String> = if (replacesLinux) parts else parts - installed?.parts.orEmpty()
 
-    private val model = selection.whisper?.takeUnless { File(paths.whisperModels, it.file).isFile }
+    /** Speech models still to download; one that is there already stays as it is. */
+    private val models = selection.speech.sortedBy { it.ordinal }.filterNot { it.isInstalled(paths) }
 
     val tasks: List<InstallTask> = buildList {
         added.forEach { name ->
             val part = manifest.part(name)
-            add(InstallTask.Download(downloadLabel(name), part.url, part.size, part.sha256, archiveOf(paths, name)))
+            val file = RemoteFile(name, part.size, part.sha256, part.url)
+            add(InstallTask.Download(downloadLabel(name), listOf(file to archiveOf(paths, name))))
         }
-        model?.let {
-            add(
-                InstallTask.Download(
-                    StepLabel(R.string.step_download_model, it.title),
-                    it.url,
-                    it.size,
-                    it.sha256,
-                    File(paths.whisperModels, it.file),
-                ),
-            )
+        models.forEach { model ->
+            val files = model.files.map { it to model.target(paths, it) }
+            add(InstallTask.Download(StepLabel(R.string.step_download_model, model.title), files))
         }
         added.forEach { name ->
             add(InstallTask.Unpack(unpackLabel(name), name, archiveOf(paths, name), manifest.part(name).entries))
@@ -88,7 +80,7 @@ class InstallPlan(
         downloadSize + added.sumOf { manifest.part(it).unpackedSize } + MARGIN
 
     /** Archives this plan downloads; anything else in the download folder is left over. */
-    val archives: Set<File> = tasks.filterIsInstance<InstallTask.Download>().map { it.target }
+    val archives: Set<File> = tasks.filterIsInstance<InstallTask.Download>().flatMap { it.files.map { f -> f.second } }
         .filter { it.parentFile == paths.downloads }.toSet()
 
     private fun archiveOf(paths: LinuxPaths, name: String) =
@@ -115,7 +107,7 @@ class InstallPlan(
         add("python3 --version")
         add("ffmpeg -hide_banner -version | head -n 1")
         Agent.entries.filter { it.part in parts }.forEach { add(it.versionCommand) }
-        if (EnvironmentManifest.WHISPER in parts) add("whisper-cli --help > /dev/null")
+        if (EnvironmentManifest.WHISPER in parts) add("whisper-cli --help > /dev/null && gigaam --help > /dev/null")
     }.joinToString(" && ")
 
     private companion object {

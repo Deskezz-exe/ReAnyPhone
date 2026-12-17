@@ -17,12 +17,15 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.github.deskezz_exe.reanyphone.ui.AgentScreen
 import io.github.deskezz_exe.reanyphone.ui.AppViewModel
+import io.github.deskezz_exe.reanyphone.ui.CleanupScreen
+import io.github.deskezz_exe.reanyphone.ui.FilesScreen
 import io.github.deskezz_exe.reanyphone.ui.HomeScreen
 import io.github.deskezz_exe.reanyphone.ui.InstallScreen
 import io.github.deskezz_exe.reanyphone.ui.ReAnyPhoneTheme
 import io.github.deskezz_exe.reanyphone.ui.Screen
 import io.github.deskezz_exe.reanyphone.ui.SettingsScreen
 import io.github.deskezz_exe.reanyphone.ui.SetupScreen
+import io.github.deskezz_exe.reanyphone.ui.UpdatesScreen
 
 class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels()
@@ -46,6 +49,9 @@ class MainActivity : ComponentActivity() {
                         }
                         Screen.Home -> HomeScreen(viewModel)
                         Screen.Settings -> SettingsScreen(viewModel)
+                        Screen.Files -> FilesScreen(viewModel)
+                        Screen.Cleanup -> CleanupScreen(viewModel)
+                        Screen.Updates -> UpdatesScreen(viewModel)
                         is Screen.AgentPage -> AgentScreen(viewModel, s.agent)
                     }
                 }

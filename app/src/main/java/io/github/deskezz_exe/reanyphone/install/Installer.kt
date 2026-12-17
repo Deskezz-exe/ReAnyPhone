@@ -5,6 +5,8 @@ import android.os.SystemClock
 import android.util.Log
 import io.github.deskezz_exe.reanyphone.linux.LinuxEnvironment
 import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
+import io.github.deskezz_exe.reanyphone.net.CorruptDownloadException
+import io.github.deskezz_exe.reanyphone.net.Downloader
 import io.github.deskezz_exe.reanyphone.net.Http
 import io.github.deskezz_exe.reanyphone.net.HttpStatusException
 import io.github.deskezz_exe.reanyphone.setup.Agent
@@ -12,8 +14,6 @@ import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
 import io.github.deskezz_exe.reanyphone.setup.Selection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +22,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
-import java.security.MessageDigest
 
 /**
  * Downloads, verifies, unpacks and checks what a [Selection] needs.
@@ -128,7 +127,7 @@ class Installer(
                             } else if (plan.added.isNotEmpty()) {
                                 GuestSetup.writeInstalled(paths.rootfs, installed)
                             }
-                            GuestSetup.writeEnvironment(paths, selection)
+                            GuestSetup.writeEnvironment(paths)
                             check(task.script)
                             show { it.copy(checked = true) }
                         }
@@ -158,57 +157,23 @@ class Installer(
         paths.downloads.mkdirs()
         val wanted = plan.archives.flatMap { listOf(it, Http.partialOf(it)) }.toSet()
         paths.downloads.listFiles().orEmpty().filterNot { it in wanted }.forEach { it.delete() }
-        paths.whisperModels.mkdirs()
     }
 
-    /** Downloads [task] and verifies it. [onProgress] gets the bytes so far, the speed and a lost connection. */
+    private val downloader = Downloader(::isDiskFull)
+
+    /** Downloads every file of [task] and verifies it. [onProgress] gets the bytes so far, the speed and a lost connection. */
     private suspend fun download(task: InstallTask.Download, onProgress: (Long, Long?, Boolean) -> Unit) {
-        if (task.target.length() != task.size) {
-            val speed = SpeedMeter()
-            var failuresInARow = 0
-            while (true) {
-                val before = currentLength(task)
-                try {
-                    Http.downloadResumable(task.url, task.target, task.size) { received ->
-                        onProgress(received, speed.add(SystemClock.elapsedRealtime(), received), false)
-                    }
-                    break
-                } catch (e: IOException) {
-                    if (e is HttpStatusException && e.code in 400..499 && e.code !in RETRIED_CODES) throw e
-                    if (isDiskFull()) throw e
-                    Log.i(TAG, "Download interrupted: $e")
-                    val now = currentLength(task)
-                    failuresInARow = if (now > before) 0 else failuresInARow + 1
-                    // Waits for the connection as long as it takes; the user can stop the installation.
-                    onProgress(now, null, true)
-                    speed.reset()
-                    delay(RETRY_DELAYS_MS[failuresInARow.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
-                }
+        var before = 0L
+        task.files.forEach { (file, target) ->
+            downloader.download(file.url, target, file.size, file.sha256) { received, rate, waiting ->
+                onProgress(before + received, rate, waiting)
             }
+            before += file.size
         }
-        verify(task)
     }
 
     private fun currentLength(task: InstallTask.Download) =
-        maxOf(task.target.length(), Http.partialOf(task.target).length()).coerceAtMost(task.size)
-
-    private suspend fun verify(task: InstallTask.Download) = withContext(Dispatchers.IO) {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val buffer = ByteArray(256 * 1024)
-        task.target.inputStream().use { input ->
-            while (true) {
-                ensureActive()
-                val read = input.read(buffer)
-                if (read < 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        val sha256 = digest.digest().joinToString("") { "%02x".format(it) }
-        if (sha256 != task.sha256) {
-            task.target.delete()
-            throw CorruptDownloadException("${task.target.name}: SHA-256 is $sha256, expected ${task.sha256}")
-        }
-    }
+        task.files.sumOf { (file, target) -> downloader.currentLength(target, file.size) }
 
     private suspend fun check(script: String) {
         val output = ArrayDeque<String>()
@@ -230,7 +195,6 @@ class Installer(
     @SuppressLint("UsableSpace") // The question is whether the last write could have run out of space.
     private fun isDiskFull() = paths.home.usableSpace < DISK_FULL_BYTES
 
-    private class CorruptDownloadException(message: String) : IOException(message)
     private class ToolCheckException(message: String) : IOException(message)
 
     private companion object {
@@ -238,9 +202,5 @@ class Installer(
         const val SHOW_INTERVAL_MS = 250L
         const val DISK_FULL_BYTES = 64L * 1024 * 1024
         const val MAX_OUTPUT_LINES = 40
-        val RETRY_DELAYS_MS = longArrayOf(2_000, 5_000, 10_000, 15_000)
-
-        /** Request timeout and too many requests are worth another try, unlike other client errors. */
-        val RETRIED_CODES = setOf(408, 429)
     }
 }

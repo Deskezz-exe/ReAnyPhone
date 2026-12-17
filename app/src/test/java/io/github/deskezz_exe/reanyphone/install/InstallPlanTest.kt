@@ -4,7 +4,7 @@ import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
 import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
 import io.github.deskezz_exe.reanyphone.setup.Selection
-import io.github.deskezz_exe.reanyphone.setup.WhisperModel
+import io.github.deskezz_exe.reanyphone.setup.SpeechModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -38,13 +38,17 @@ class InstallPlanTest {
 
     @Test
     fun `a new device downloads and unpacks every part it needs`() {
-        val plan = InstallPlan(manifest, Selection(Agent.DeepSeek, WhisperModel.Tiny), paths(), installed = null)
+        val plan = InstallPlan(manifest, Selection(Agent.DeepSeek, setOf(SpeechModel.GigaAM)), paths(), installed = null)
 
         assertTrue(plan.replacesLinux)
         assertEquals(listOf("base", "deepseek", "whisper"), plan.parts)
         val downloads = plan.tasks.filterIsInstance<InstallTask.Download>()
-        assertEquals(listOf("https://x/base", "https://x/ds", "https://x/w", WhisperModel.Tiny.url), downloads.map { it.url })
-        assertEquals(400 + 80 + 5 + WhisperModel.Tiny.size, plan.downloadSize)
+        assertEquals(
+            listOf("https://x/base", "https://x/ds", "https://x/w") + SpeechModel.GigaAM.files.map { it.url },
+            downloads.flatMap { task -> task.files.map { it.first.url } },
+        )
+        assertEquals(4, downloads.size)
+        assertEquals(400 + 80 + 5 + SpeechModel.GigaAM.size, plan.downloadSize)
         assertEquals(listOf("base", "deepseek", "whisper"), plan.tasks.filterIsInstance<InstallTask.Unpack>().map { it.part })
         assertTrue(plan.tasks.last() is InstallTask.Check)
         assertTrue((plan.tasks.last() as InstallTask.Check).script.contains("dsh --version"))
@@ -52,7 +56,7 @@ class InstallPlanTest {
 
     @Test
     fun `without whisper neither the program nor a model is downloaded`() {
-        val plan = InstallPlan(manifest, Selection(Agent.OpenCode, null), paths(), installed = null)
+        val plan = InstallPlan(manifest, Selection(Agent.OpenCode), paths(), installed = null)
 
         assertEquals(listOf("base", "opencode"), plan.parts)
         assertEquals(450L, plan.downloadSize)
@@ -62,20 +66,24 @@ class InstallPlanTest {
     @Test
     fun `an installed system with the parts is kept and only a missing model is downloaded`() {
         val installed = InstalledParts(3, setOf("base", "opencode", "whisper"))
-        val plan = InstallPlan(manifest, Selection(Agent.OpenCode, WhisperModel.Base), paths(), installed)
+        val plan = InstallPlan(manifest, Selection(Agent.OpenCode, setOf(SpeechModel.Whisper)), paths(), installed)
 
         assertFalse(plan.replacesLinux)
-        assertEquals(listOf(WhisperModel.Base.url), plan.tasks.filterIsInstance<InstallTask.Download>().map { it.url })
+        assertEquals(
+            listOf(SpeechModel.Whisper.files.single().url),
+            plan.tasks.filterIsInstance<InstallTask.Download>().flatMap { task -> task.files.map { it.first.url } },
+        )
         assertTrue(plan.tasks.none { it is InstallTask.Unpack })
     }
 
     @Test
     fun `a model already on the device is not downloaded again`() {
         val paths = paths()
-        paths.whisperModels.mkdirs()
-        File(paths.whisperModels, WhisperModel.Base.file).writeText("model")
+        val model = SpeechModel.Whisper
+        model.dir(paths).mkdirs()
+        java.io.RandomAccessFile(model.target(paths, model.files.single()), "rw").use { it.setLength(model.size) }
         val installed = InstalledParts(3, setOf("base", "opencode", "whisper"))
-        val plan = InstallPlan(manifest, Selection(Agent.OpenCode, WhisperModel.Base), paths, installed)
+        val plan = InstallPlan(manifest, Selection(Agent.OpenCode, setOf(SpeechModel.Whisper)), paths, installed)
 
         assertEquals(0L, plan.downloadSize)
     }
@@ -84,7 +92,7 @@ class InstallPlanTest {
     fun `an older system is installed again with every part it had`() {
         val plan = InstallPlan(
             manifest,
-            Selection(Agent.OpenCode, null),
+            Selection(Agent.OpenCode),
             paths(),
             InstalledParts(2, setOf("base", "opencode", "deepseek")),
         )
@@ -97,12 +105,15 @@ class InstallPlanTest {
     @Test
     fun `another agent is added to the installed system without unpacking it again`() {
         val installed = InstalledParts(3, setOf("base", "opencode"))
-        val plan = InstallPlan(manifest, Selection(Agent.DeepSeek, null), paths(), installed)
+        val plan = InstallPlan(manifest, Selection(Agent.DeepSeek), paths(), installed)
 
         assertFalse(plan.replacesLinux)
         assertEquals(listOf("base", "deepseek", "opencode"), plan.parts)
         assertEquals(listOf("deepseek"), plan.added)
-        assertEquals(listOf("https://x/ds"), plan.tasks.filterIsInstance<InstallTask.Download>().map { it.url })
+        assertEquals(
+            listOf("https://x/ds"),
+            plan.tasks.filterIsInstance<InstallTask.Download>().flatMap { task -> task.files.map { it.first.url } },
+        )
         assertEquals(80L, plan.downloadSize)
         val script = (plan.tasks.last() as InstallTask.Check).script
         assertTrue(script.contains("dsh --version") && script.contains("opencode --version"))
