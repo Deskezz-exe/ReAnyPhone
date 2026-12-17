@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import io.github.deskezz_exe.reanyphone.linux.RootfsExtractor
 import java.io.File
 import java.io.IOException
 import java.nio.file.FileVisitResult
@@ -43,33 +44,7 @@ object UserFiles {
             .sortedWith(compareBy<FileEntry>({ !it.isDirectory }, { it.name.lowercase() }))
 
     /** Deletes [file], with everything inside if it is a folder. A link goes, not what it points to. */
-    fun delete(file: File) {
-        val path = file.toPath()
-        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return
-        if (Files.isSymbolicLink(path) || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
-            Files.delete(path)
-            return
-        }
-        Files.walkFileTree(
-            path,
-            object : SimpleFileVisitor<Path>() {
-                override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                    Files.deleteIfExists(file)
-                    return FileVisitResult.CONTINUE
-                }
-
-                override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
-                    Files.deleteIfExists(file)
-                    return FileVisitResult.CONTINUE
-                }
-
-                override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
-                    Files.deleteIfExists(dir)
-                    return FileVisitResult.CONTINUE
-                }
-            },
-        )
-    }
+    fun delete(file: File) = RootfsExtractor.delete(file)
 
     /** Bytes [file] takes, with everything inside a folder. */
     fun sizeOf(file: File): Long {

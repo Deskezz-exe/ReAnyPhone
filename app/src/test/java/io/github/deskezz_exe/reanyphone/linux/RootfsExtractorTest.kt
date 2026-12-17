@@ -89,6 +89,21 @@ class RootfsExtractorTest {
     }
 
     @Test
+    fun `deletes folders that shut out their owner`() {
+        val root = temp.newFolder("locked-root")
+        assumeTrue("posix" in root.toPath().fileSystem.supportedFileAttributeViews())
+        val locked = File(root, "sdcard").apply { mkdir() }
+        val readOnly = File(root, "go/pkg").apply { mkdirs() }
+        File(readOnly, "file").writeText("x")
+        Files.setPosixFilePermissions(readOnly.toPath(), PosixFilePermissions.fromString("r-xr-xr-x"))
+        Files.setPosixFilePermissions(locked.toPath(), PosixFilePermissions.fromString("---------"))
+
+        RootfsExtractor.delete(root)
+
+        assertFalse(root.exists())
+    }
+
+    @Test
     fun `converts mode bits`() {
         fun text(mode: Int) = PosixFilePermissions.toString(RootfsExtractor.permissionsOf(mode))
         assertEquals("rwxr-xr-x", text(0b111_101_101))

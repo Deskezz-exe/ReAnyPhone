@@ -3,13 +3,10 @@ package io.github.deskezz_exe.reanyphone.linux
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardCopyOption
-import java.nio.file.attribute.BasicFileAttributes
 import java.nio.file.attribute.FileTime
 import java.nio.file.attribute.PosixFilePermission
 
@@ -84,24 +81,25 @@ object RootfsExtractor {
         directoryModes.forEach { (path, mode) -> setMode(path, mode or OWNER_ALL) }
     }
 
-    /** Deletes [target] with everything in it. Never follows symbolic links, which may point anywhere. */
+    /**
+     * Deletes [target] with everything in it. Never follows symbolic links, which may point anywhere.
+     *
+     * Folders that shut out even their owner are opened first: proot makes such empty folders where it
+     * binds phone storage, and programs such as Go leave read-only ones.
+     */
     fun delete(target: File) {
-        if (!Files.exists(target.toPath(), LinkOption.NOFOLLOW_LINKS)) return
-        Files.walkFileTree(
-            target.toPath(),
-            object : SimpleFileVisitor<Path>() {
-                override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                    Files.delete(file)
-                    return FileVisitResult.CONTINUE
-                }
+        val path = target.toPath()
+        if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) deleteTree(path)
+    }
 
-                override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
-                    if (exc != null) throw exc
-                    Files.delete(dir)
-                    return FileVisitResult.CONTINUE
-                }
-            },
-        )
+    private fun deleteTree(path: Path) {
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            if (!Files.isReadable(path) || !Files.isWritable(path) || !Files.isExecutable(path)) {
+                setMode(path, OWNER_ALL)
+            }
+            Files.newDirectoryStream(path).use { it.toList() }.forEach(::deleteTree)
+        }
+        Files.deleteIfExists(path)
     }
 
     /** Turns a name from the archive into a path below [root], refusing names that point outside. */

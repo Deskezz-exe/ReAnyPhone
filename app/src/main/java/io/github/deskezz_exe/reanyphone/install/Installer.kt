@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.nio.file.FileSystemException
 
 /**
  * Downloads, verifies, unpacks and checks what a [Selection] needs.
@@ -146,7 +147,9 @@ class Installer(
             statuses[current] = StepStatus.Failed
             show(force = true)
             val shown = (_state.value as? InstallState.Running)?.progress ?: progress
-            _state.value = InstallState.Failed(shown, reasonOf(e), e.message ?: e.toString())
+            // A file error's message is only the path; its type says what went wrong.
+            val details = if (e is FileSystemException) e.toString() else e.message ?: e.toString()
+            _state.value = InstallState.Failed(shown, reasonOf(e), details)
         }
     }
 
