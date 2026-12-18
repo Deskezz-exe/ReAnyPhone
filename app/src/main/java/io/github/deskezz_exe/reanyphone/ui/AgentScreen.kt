@@ -91,7 +91,7 @@ import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.agent.AgentState
 import io.github.deskezz_exe.reanyphone.agent.Login
 import io.github.deskezz_exe.reanyphone.setup.Agent
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -528,20 +528,14 @@ internal fun AgentWeb(
         onPage(webView)
     }
     val scope = rememberCoroutineScope()
+    // The close that waits while the app is in the background. Coming back cancels it: left running, it would
+    // end the page minutes later, with whatever the user had typed into it.
+    val pendingClose = remember { PendingJob() }
     LifecycleStartEffect(webView, closeInBackground) {
+        pendingClose.cancel()
         if (!closed) {
             webView.onResume()
             webView.resumeTimers()
-        }
-        // Runs while the app is in the background, where the screen is not drawn and cannot swap the page.
-        val closing = if (closeInBackground) {
-            scope.launch(start = CoroutineStart.LAZY) {
-                delay(CLOSE_IN_BACKGROUND_MS)
-                close()
-                onClosed()
-            }
-        } else {
-            null
         }
         onStopOrDispose {
             if (!closed) {
@@ -549,7 +543,14 @@ internal fun AgentWeb(
                 webView.onPause()
                 webView.pauseTimers()
             }
-            if (lifecycle.currentState == Lifecycle.State.CREATED) closing?.start() else closing?.cancel()
+            // Runs while the app is in the background, where the screen is not drawn and cannot swap the page.
+            if (closeInBackground && !closed && lifecycle.currentState == Lifecycle.State.CREATED) {
+                pendingClose.job = scope.launch {
+                    delay(CLOSE_IN_BACKGROUND_MS)
+                    close()
+                    onClosed()
+                }
+            }
         }
     }
     DisposableEffect(webView) {
@@ -565,6 +566,16 @@ internal fun AgentWeb(
         if (webView.canGoBack()) webView.goBack() else onBack()
     }
     AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+}
+
+/** A job that may be waiting; cancelling it twice, or with none, does nothing. */
+private class PendingJob {
+    var job: Job? = null
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+    }
 }
 
 /**
