@@ -25,9 +25,9 @@ class Programs(context: Context, private val paths: LinuxPaths) {
     fun scan(): List<Program> {
         val system = systemPrograms() ?: return emptyList()
         val left = system + hidden + AGENTS + TOOLCHAINS
-        return FOLDERS.flatMap { folder ->
-            commands(folder).filter { it !in left }.map { Program(it, "$folder/$it") }
-        }.distinctBy { it.name }.sortedBy { it.name.lowercase() }
+        val all = FOLDERS.flatMap { folder -> commands(folder).map { Program(it, "$folder/$it") } }.distinctBy { it.name }
+        val names = all.map { it.name }.toSet()
+        return all.filter { it.name !in left && !isHelper(it.name, names) }.sortedBy { it.name.lowercase() }
     }
 
     /**
@@ -89,6 +89,13 @@ class Programs(context: Context, private val paths: LinuxPaths) {
             "bun", "bunx", "node", "npm", "npx", "corepack", "pnpm", "pnpx", "yarn", "yarnpkg",
             "pip", "pip3", "python", "python3", "go", "gofmt",
         )
+
+        /**
+         * Whether [name] is a helper a package installs beside its main command, such as `tool-fonts` beside
+         * `tool`: it gets no icon of its own. [names] are all the commands there are.
+         */
+        internal fun isHelper(name: String, names: Set<String>): Boolean =
+            names.any { it != name && name.startsWith("$it-") }
 
         /** The user's folders of programs, which a terminal adds to PATH so that they run by name. */
         val USER_PATH = FOLDERS.drop(1).joinToString(":")
