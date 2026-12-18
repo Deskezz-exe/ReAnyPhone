@@ -6,6 +6,8 @@
     <string name="setup_agent">Агент</string>
     <string name="agent_opencode_description">Агент с открытым кодом, работает с моделями многих провайдеров.</string>
     <string name="agent_deepseek_description">DeepSeek Harness — официальный агент от DeepSeek.</string>
+    <string name="agent_claude_description">Claude Code — агент для кода от Anthropic. Вход через аккаунт Claude или ключ API.</string>
+    <string name="agent_codex_description">Codex — агент для кода от OpenAI. Вход через аккаунт ChatGPT или ключ API.</string>
     <string name="setup_always">Скачивается всегда: Debian Linux с Node.js, Python, ffmpeg, ImageMagick и другими инструментами для работы агента, %1$s.</string>
     <string name="setup_total">К скачиванию: %1$s</string>
     <string name="setup_space">Нужно около %1$s свободного места</string>
@@ -38,6 +40,7 @@
     <string name="step_download_model">Скачать модель распознавания речи %1$s</string>
     <string name="step_unpack_base">Распаковать Linux</string>
     <string name="step_unpack_agent">Установить %1$s</string>
+    <string name="step_install_npm_agent">Скачать и установить %1$s из npm</string>
     <string name="step_unpack_whisper">Установить программы распознавания речи</string>
     <string name="step_check">Проверить, что всё запускается</string>
     <string name="install_channel">Установка</string>
@@ -233,6 +236,8 @@
     <string name="home_latest_unknown">Не удалось проверить новую версию: нет связи.</string>
     <string name="home_latest_newer">В npm уже есть %1$s: обновить до неё можно после установки, в «Обновлениях».</string>
     <string name="home_latest_same">Это последняя версия.</string>
+    <string name="home_latest_npm">Установится последняя версия из npm: %1$s.</string>
+    <string name="home_install_npm_text">Скачается около %1$s, нужно около %2$s свободного места. Установленный агент останется. Вход в аккаунт — в самом агенте, после запуска.</string>
     <string name="speech_details">%1$s · %2$s</string>
     <string name="speech_in_use">Используется для микрофона</string>
     <string name="speech_download_size">Скачать · %1$s</string>

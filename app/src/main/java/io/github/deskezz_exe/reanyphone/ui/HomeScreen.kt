@@ -406,7 +406,8 @@ private fun InstallAgentDialog(viewModel: AppViewModel, agent: Agent, onDismiss:
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (fits) {
-                        stringResource(R.string.home_install_text, context.size(plan.downloadSize), context.size(needed))
+                        val text = if (agent.fromNpm) R.string.home_install_npm_text else R.string.home_install_text
+                        stringResource(text, context.size(plan.totalDownload), context.size(needed))
                     } else {
                         stringResource(R.string.setup_no_space, context.size(needed), context.size(free))
                     },
@@ -417,6 +418,7 @@ private fun InstallAgentDialog(viewModel: AppViewModel, agent: Agent, onDismiss:
                     when {
                         online == null -> stringResource(R.string.home_latest_checking)
                         online.isEmpty() -> stringResource(R.string.home_latest_unknown)
+                        agent.fromNpm -> stringResource(R.string.home_latest_npm, online)
                         bundled != null && Versions.isNewer(online, bundled) -> stringResource(R.string.home_latest_newer, online)
                         else -> stringResource(R.string.home_latest_same)
                     },

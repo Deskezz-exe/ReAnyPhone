@@ -8,6 +8,8 @@
     <string name="setup_agent">Agent</string>
     <string name="agent_opencode_description">Open-source agent that works with models from many providers.</string>
     <string name="agent_deepseek_description">DeepSeek Harness, the official agent from DeepSeek.</string>
+    <string name="agent_claude_description">Claude Code, the coding agent from Anthropic. Sign in with a Claude account or an API key.</string>
+    <string name="agent_codex_description">Codex, the coding agent from OpenAI. Sign in with a ChatGPT account or an API key.</string>
     <string name="setup_always">Always downloaded: Debian Linux with Node.js, Python, ffmpeg, ImageMagick and the other tools the agent works with, %1$s.</string>
     <string name="setup_total">To download: %1$s</string>
     <string name="setup_space">Needs about %1$s of free space</string>
@@ -40,6 +42,7 @@
     <string name="step_download_model">Download the %1$s speech model</string>
     <string name="step_unpack_base">Unpack Linux</string>
     <string name="step_unpack_agent">Install %1$s</string>
+    <string name="step_install_npm_agent">Download and install %1$s from npm</string>
     <string name="step_unpack_whisper">Install the speech recognition programs</string>
     <string name="step_check">Check that everything starts</string>
     <string name="install_channel">Installation</string>
@@ -235,6 +238,8 @@
     <string name="home_latest_unknown">Could not look for a newer version: no connection.</string>
     <string name="home_latest_newer">npm already has %1$s: update to it after installing, in Updates.</string>
     <string name="home_latest_same">This is the latest version.</string>
+    <string name="home_latest_npm">The latest version from npm will be installed: %1$s.</string>
+    <string name="home_install_npm_text">Downloads about %1$s and needs about %2$s of free space. The agent you have stays. You sign in inside the agent, after it starts.</string>
     <string name="speech_details">%1$s · %2$s</string>
     <string name="speech_in_use">Used by the microphone</string>
     <string name="speech_download_size">Download · %1$s</string>

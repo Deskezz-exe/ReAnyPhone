@@ -121,7 +121,7 @@ class Installer(
                             unpackedBefore += task.entries
                         }
                         is InstallTask.Check -> {
-                            val installed = InstalledParts(manifest.version, plan.parts.toSet())
+                            val installed = InstalledParts(manifest.version, plan.partsBeforeNpm)
                             if (plan.replacesLinux) {
                                 GuestSetup.writeInstalled(paths.rootfsPartial, installed)
                                 linux.finishReplacement()
@@ -131,6 +131,12 @@ class Installer(
                             GuestSetup.writeEnvironment(paths)
                             check(task.script)
                             show { it.copy(checked = true) }
+                        }
+                        is InstallTask.FromNpm -> {
+                            check(task.script)
+                            // Counted as installed only once it starts.
+                            val installed = GuestSetup.installed(paths) ?: InstalledParts(manifest.version, emptySet())
+                            GuestSetup.writeInstalled(paths.rootfs, installed.copy(parts = installed.parts + task.part))
                         }
                     }
                     statuses[index] = StepStatus.Done

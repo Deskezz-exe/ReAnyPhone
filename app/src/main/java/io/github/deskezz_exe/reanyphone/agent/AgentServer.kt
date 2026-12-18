@@ -49,6 +49,8 @@ class AgentServer(
     private val linux: LinuxEnvironment,
     private val phoneFiles: PhoneFiles,
     private val rules: () -> String,
+    /** Reads a file the app carries, such as the terminal page. */
+    private val asset: (String) -> ByteArray,
     /** Told how long an agent took to start, so the next start can show how far along it is. */
     private val onStarted: (Agent, Long) -> Unit = { _, _ -> },
 ) {
@@ -131,6 +133,10 @@ class AgentServer(
                                 AgentState.Ready("http://127.0.0.1:$port/", login)
                             }
                             Agent.DeepSeek -> AgentState.Ready(printedUrl.await(), null)
+                            Agent.ClaudeCode, Agent.Codex -> {
+                                awaitAnswer("http://127.0.0.1:$port/", null)
+                                AgentState.Ready("http://127.0.0.1:$port/?t=$password", null)
+                            }
                         }
                     }
                     if (state != null) {
@@ -159,6 +165,14 @@ class AgentServer(
         when (selection.agent) {
             Agent.OpenCode -> writeOnce(".config/opencode/opencode.jsonc", OPENCODE_SETTINGS)
             Agent.DeepSeek -> writeOnce(".dsh/cordis.patch.yml", DSH_SETTINGS)
+            // Claude Code does not read AGENTS.md: it gets the rules at its start.
+            Agent.ClaudeCode, Agent.Codex -> Unit
+        }
+        if (selection.agent.terminal) {
+            // Written on every start, so that an update of the app brings its terminal along.
+            val folder = File(paths.rootfs, TERMINAL_DIR.removePrefix("/"))
+            folder.mkdirs()
+            TERMINAL_FILES.forEach { File(folder, it).writeBytes(asset("terminal/$it")) }
         }
     }
 
@@ -182,7 +196,23 @@ class AgentServer(
             cd ${LinuxPaths.GUEST_WORKSPACE}
             exec dsh --profile web --no-open --host 127.0.0.1 --port $port
         """
+        // Claude Code takes the whole system as its sandbox only when told that it is one: it runs as root here.
+        Agent.ClaudeCode -> """
+            export IS_SANDBOX=1 DISABLE_AUTOUPDATER=1
+            cd ${LinuxPaths.GUEST_WORKSPACE}
+            exec ${terminal(port, password)} claude --dangerously-skip-permissions --append-system-prompt "$(cat AGENTS.md)"
+        """
+        // Codex's own sandbox needs kernel features proot does not have; the app's Linux is the sandbox.
+        Agent.Codex -> """
+            cd ${LinuxPaths.GUEST_WORKSPACE}
+            exec ${terminal(port, password)} codex --dangerously-bypass-approvals-and-sandbox
+        """
     }.trimIndent()
+
+    /** The command that shows a program in the terminal page; the program and its arguments follow it. */
+    private fun terminal(port: Int, password: String) =
+        "python3 $TERMINAL_DIR/server.py --port $port --token $password --root $TERMINAL_DIR --"
+
 
     /** Waits until [url] answers with a success, retrying while the server starts. */
     private suspend fun awaitAnswer(url: String, login: Login?) = withContext(Dispatchers.IO) {
@@ -223,6 +253,12 @@ class AgentServer(
         const val START_TIMEOUT_MS = 180_000L
         const val POLL_INTERVAL_MS = 500L
         const val LOG_LINES = 80
+
+        /** The terminal page for agents without a web interface, inside Linux. */
+        const val TERMINAL_DIR = "/opt/reanyphone-terminal"
+        val TERMINAL_FILES = listOf(
+            "server.py", "index.html", "client.js", "xterm.js", "xterm.css", "addon-fit.js", "addon-web-links.js",
+        )
 
         /** DeepSeek Harness prints its address with a one-time sign-in token: `dsh web: http://…`. */
         val DSH_URL = Regex("""dsh web:\s*(https?://\S+)""")

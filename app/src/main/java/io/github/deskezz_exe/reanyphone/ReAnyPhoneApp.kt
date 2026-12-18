@@ -42,6 +42,7 @@ class ReAnyPhoneApp : Application() {
             linux,
             phoneFiles,
             rules = { assets.open("project-rules.md").bufferedReader().use { it.readText() } },
+            asset = { name -> assets.open(name).use { it.readBytes() } },
             onStarted = settings::setStartupMillis,
         )
     }

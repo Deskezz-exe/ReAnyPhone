@@ -90,7 +90,7 @@ fun SetupScreen(viewModel: AppViewModel, onExit: () -> Unit) {
                     selected = option == agent,
                     onClick = { agentId = option.id },
                     title = option.title,
-                    trailing = context.size(manifest.part(option.part).size),
+                    trailing = context.size(if (option.fromNpm) option.npmDownload else manifest.part(option.part).size),
                     description = stringResource(option.description),
                 )
             }

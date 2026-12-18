@@ -77,6 +77,48 @@ class InstallPlanTest {
     }
 
     @Test
+    fun `an agent from npm is installed in the running system without downloading archives`() {
+        val installed = InstalledParts(3, setOf("base", "opencode"))
+        val plan = InstallPlan(manifest, Selection(Agent.ClaudeCode), paths(), installed)
+
+        assertFalse(plan.replacesLinux)
+        assertEquals(listOf("base", "claude", "opencode"), plan.parts)
+        assertEquals(setOf("base", "opencode"), plan.partsBeforeNpm)
+        assertEquals(0L, plan.downloadSize)
+        assertEquals(Agent.ClaudeCode.npmDownload, plan.totalDownload)
+        assertTrue(plan.tasks.none { it is InstallTask.Download || it is InstallTask.Unpack })
+        val npm = plan.tasks.last() as InstallTask.FromNpm
+        assertEquals("claude", npm.part)
+        assertTrue(npm.script.contains("npm install -g --prefix /opt/claude.new"))
+        assertTrue(npm.script.contains("'@anthropic-ai/claude-code@latest'"))
+        assertTrue(npm.script.contains("ln -sfn /opt/claude/bin/claude /usr/local/bin/claude"))
+    }
+
+    @Test
+    fun `a new system for an agent from npm brings the base first and the agent last`() {
+        val plan = InstallPlan(manifest, Selection(Agent.Codex), paths(), installed = null)
+
+        assertTrue(plan.replacesLinux)
+        assertEquals(listOf("base", "codex"), plan.parts)
+        assertEquals(setOf("base"), plan.partsBeforeNpm)
+        assertEquals(listOf("base"), plan.tasks.filterIsInstance<InstallTask.Unpack>().map { it.part })
+        val check = plan.tasks.filterIsInstance<InstallTask.Check>().single()
+        assertFalse(check.script.contains("codex"))
+        assertTrue(plan.tasks.last() is InstallTask.FromNpm)
+        assertEquals(400 + Agent.Codex.npmDownload, plan.totalDownload)
+    }
+
+    @Test
+    fun `an agent from npm stays when another agent is added`() {
+        val installed = InstalledParts(3, setOf("base", "codex"))
+        val plan = InstallPlan(manifest, Selection(Agent.OpenCode), paths(), installed)
+
+        assertEquals(listOf("base", "opencode", "codex"), plan.parts)
+        assertEquals(listOf("opencode"), plan.added)
+        assertTrue(plan.tasks.none { it is InstallTask.FromNpm })
+    }
+
+    @Test
     fun `a model already on the device is not downloaded again`() {
         val paths = paths()
         val model = SpeechModel.Whisper

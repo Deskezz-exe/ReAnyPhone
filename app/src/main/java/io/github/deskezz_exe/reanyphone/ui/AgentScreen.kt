@@ -8,11 +8,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Base64
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.webkit.HttpAuthHandler
+import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -24,6 +27,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +44,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -58,9 +63,12 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -83,6 +91,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /** The agent's own web interface, served from inside the phone's Linux, under a bar with the way back home. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
     val running by viewModel.agentServer.agent.collectAsState()
@@ -93,11 +102,45 @@ fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
     var optimizing by remember { mutableStateOf(false) }
     // The agent's page while it is open, for the microphone to type into.
     var page by remember { mutableStateOf<WebView?>(null) }
+    // Whether the keyboard and microphone sit in the page's own bar; OpenCode has one, the others get the app's.
+    var inPageBar by remember(agent) { mutableStateOf(agent.pageButtons) }
     val context = LocalContext.current
     LaunchedEffect(agent) { viewModel.ensureRunning(agent) }
     LifecycleResumeEffect(Unit) {
         viewModel.applyPhoneFiles()
         onPauseOrDispose {}
+    }
+    val dictation = rememberDictation(
+        viewModel,
+        onStart = { page?.focusField() },
+        onText = { text ->
+            val open = page
+            if (open != null) open.insertText(text) { copyText(context, text) } else copyText(context, text)
+        },
+    )
+    val keyboardShown = WindowInsets.isImeVisible
+    val keyboard = rememberUpdatedState(keyboardShown)
+    fun toggleKeyboard() {
+        val open = page ?: return
+        if (keyboard.value) {
+            context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(open.windowToken, 0)
+        } else {
+            open.showKeyboard()
+        }
+    }
+    // Once the keyboard is gone, the page's text fields stop opening it by themselves again.
+    LaunchedEffect(keyboardShown, page) {
+        if (!keyboardShown) page?.evaluateJavascript(KEYBOARD_OFF, null)
+    }
+    val bridge = remember { PageBridge() }
+    bridge.onKeyboard = ::toggleKeyboard
+    bridge.onMic = dictation::tap
+    bridge.onBar = { inPageBar = it }
+    // The page's buttons show what the app's would.
+    LaunchedEffect(page, inPageBar) {
+        val open = page ?: return@LaunchedEffect
+        if (!inPageBar) return@LaunchedEffect
+        snapshotFlow { pageButtonsState(keyboard.value, dictation.state) }.collect { open.evaluateJavascript(it, null) }
     }
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         TopBar { width ->
@@ -112,11 +155,15 @@ fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
             )
             MemoryChip(memory, attention = false, showLabel = width >= WIDE_WIDTH) { optimizing = true }
         }
-        Box(Modifier.fillMaxWidth().weight(1f)) { AgentContent(viewModel, agent, state) { page = it } }
-        InputBar(viewModel, page, onText = { text ->
-            val open = page
-            if (open != null) open.insertText(text) { copyText(context, text) } else copyText(context, text)
-        })
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            AgentContent(viewModel, agent, state, bridge) {
+                page = it
+                if (it == null) inPageBar = agent.pageButtons
+            }
+        }
+        if (!inPageBar || state !is AgentState.Ready) {
+            InputBar(agent, page, keyboardShown, dictation, ::toggleKeyboard)
+        }
     }
     if (optimizing) {
         OptimizeSheet(
@@ -128,36 +175,93 @@ fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
     }
 }
 
+/** OpenCode has a bar of its own under the chat field; the keyboard and microphone go in its middle. */
+private val Agent.pageButtons: Boolean get() = this == Agent.OpenCode
+
 /**
  * The bar under the agent's page: dictation and the keyboard. The page's text fields do not open the
  * keyboard by themselves, which would cover half the chat on every tap; the keyboard button opens it for
- * the field in use, and once the keyboard is gone the fields are quiet again.
+ * the field in use. A terminal also gets the keys a phone keyboard lacks.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InputBar(viewModel: AppViewModel, page: WebView?, onText: (String) -> Unit) {
-    val context = LocalContext.current
-    val keyboardShown = WindowInsets.isImeVisible
-    LaunchedEffect(keyboardShown, page) {
-        if (!keyboardShown) page?.evaluateJavascript(KEYBOARD_OFF, null)
-    }
+private fun InputBar(agent: Agent, page: WebView?, keyboardShown: Boolean, dictation: Dictation, onKeyboard: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
             .heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+        fun key(name: String) = page?.evaluateJavascript("window.__terminal && window.__terminal.key('$name')", null)
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             if (keyboardShown) {
-                BarButton(R.drawable.ic_keyboard_hide, stringResource(R.string.keyboard_hide)) {
-                    page?.let { context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken, 0) }
-                }
+                BarButton(R.drawable.ic_keyboard_hide, stringResource(R.string.keyboard_hide), onClick = onKeyboard)
             } else {
-                BarButton(R.drawable.ic_keyboard, stringResource(R.string.keyboard_show)) { page?.showKeyboard() }
+                BarButton(R.drawable.ic_keyboard, stringResource(R.string.keyboard_show), onClick = onKeyboard)
+            }
+            if (agent.terminal) {
+                KeyButton("Esc") { key("esc") }
+                KeyButton("Tab") { key("tab") }
             }
         }
-        MicButton(viewModel, onStart = { page?.focusField() }, onText = onText)
-        Spacer(Modifier.weight(1f))
+        MicButton(dictation)
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (agent.terminal) {
+                KeyButton("←") { key("left") }
+                KeyButton("↑") { key("up") }
+                KeyButton("↓") { key("down") }
+                KeyButton("→") { key("right") }
+            }
+        }
     }
+}
+
+/** A key of the terminal, in the bar. */
+@Composable
+private fun KeyButton(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.heightIn(min = 40.dp).widthIn(min = 36.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/**
+ * What the agent's page may ask of the app: its buttons for the keyboard and the microphone, and whether
+ * they found room in the page's bar. The page calls from its own thread; the answers run on the main one.
+ */
+private class PageBridge {
+    var onKeyboard: () -> Unit = {}
+    var onMic: () -> Unit = {}
+    var onBar: (Boolean) -> Unit = {}
+    private val main = Handler(Looper.getMainLooper())
+
+    @JavascriptInterface
+    fun keyboard() {
+        main.post { onKeyboard() }
+    }
+
+    @JavascriptInterface
+    fun mic() {
+        main.post { onMic() }
+    }
+
+    @JavascriptInterface
+    fun bar(shown: Boolean) {
+        main.post { onBar(shown) }
+    }
+}
+
+/** Tells the page's buttons what to show. */
+private fun pageButtonsState(keyboardShown: Boolean, dictation: DictationState): String {
+    val state = JSONObject().put("keyboard", keyboardShown)
+    when (dictation) {
+        DictationState.Idle -> state.put("mic", "idle")
+        DictationState.Working -> state.put("mic", "working")
+        is DictationState.Recording -> state.put("mic", "recording")
+            .put("seconds", dictation.seconds).put("level", dictation.level.toDouble())
+    }
+    return "window.__rapBar && window.__rapBar.set($state)"
 }
 
 /** Opens the first of [intents] the device has a screen for. */
@@ -175,14 +279,22 @@ internal fun openFirst(context: Context, intents: List<Intent>) {
 }
 
 @Composable
-private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentState, onPage: (WebView?) -> Unit) {
+private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentState, bridge: PageBridge, onPage: (WebView?) -> Unit) {
     val light by viewModel.settings.lightAgentPage.collectAsState()
     when (val s = state) {
         is AgentState.Ready -> {
             // A page closed in the background comes back as a new one, opened on the same address.
             var generation by remember { mutableIntStateOf(0) }
             key(generation) {
-                AgentWeb(s.url, s.login, closeInBackground = light, onBack = viewModel::showHome, onPage = onPage) {
+                AgentWeb(
+                    s.url,
+                    s.login,
+                    closeInBackground = light,
+                    bridge = bridge,
+                    pageButtons = agent.pageButtons,
+                    onBack = viewModel::showHome,
+                    onPage = onPage,
+                ) {
                     generation++
                 }
             }
@@ -274,6 +386,8 @@ private fun AgentWeb(
     url: String,
     login: Login?,
     closeInBackground: Boolean,
+    bridge: PageBridge,
+    pageButtons: Boolean,
     onBack: () -> Unit,
     onPage: (WebView?) -> Unit,
     onClosed: () -> Unit,
@@ -293,6 +407,7 @@ private fun AgentWeb(
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.allowFileAccess = false
+            addJavascriptInterface(bridge, "ReAnyPhone")
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(
                     view: WebView,
@@ -334,6 +449,7 @@ private fun AgentWeb(
 
         override fun onPageFinished(view: WebView, url: String?) {
             view.evaluateJavascript(QUIET_FIELDS, null)
+            if (pageButtons) view.evaluateJavascript(pageButtonsScript(context), null)
         }
 
         override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String?) {
@@ -408,6 +524,17 @@ private fun WebView.insertText(text: String, fallback: () -> Unit) {
 private fun copyText(context: Context, text: String) {
     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("ReAnyPhone", text))
     Toast.makeText(context, R.string.mic_copied, Toast.LENGTH_LONG).show()
+}
+
+/** The script that puts the keyboard and microphone in the page's own bar, with the words for them. */
+private fun pageButtonsScript(context: Context): String {
+    val labels = JSONObject()
+        .put("keyboardShow", context.getString(R.string.keyboard_show))
+        .put("keyboardHide", context.getString(R.string.keyboard_hide))
+        .put("micStart", context.getString(R.string.mic_start))
+        .put("micStop", context.getString(R.string.mic_stop))
+    val script = context.assets.open("page-buttons.js").bufferedReader().use { it.readText() }
+    return script.replace("__LABELS__", labels.toString())
 }
 
 /** Puts the cursor in the page's text field, so the user sees where the dictated text will go. */

@@ -27,6 +27,9 @@ sealed interface InstallTask {
 
     /** Starts the installed programs once. */
     data class Check(override val label: StepLabel, val script: String) : InstallTask
+
+    /** Installs the agent of [part] from npm inside the installed system, which [script] does and checks. */
+    data class FromNpm(override val label: StepLabel, val part: String, val script: String) : InstallTask
 }
 
 /** Everything that has to happen for [selection] to work, given what is on the device already. */
@@ -52,18 +55,26 @@ class InstallPlan(
             add(EnvironmentManifest.WHISPER)
         }
         if (!replacesLinux) {
-            installed?.parts.orEmpty().filter { it in manifest.parts }.sorted().forEach { if (it !in this) add(it) }
+            installed?.parts.orEmpty().filter { it in manifest.parts || Agent.fromNpmPart(it) != null }.sorted()
+                .forEach { if (it !in this) add(it) }
         }
     }
 
-    /** Parts to download and unpack: all of them for a new system, otherwise only the missing ones. */
+    /** Parts to install: all of them for a new system, otherwise only the missing ones. */
     val added: List<String> = if (replacesLinux) parts else parts - installed?.parts.orEmpty()
+
+    /** Agents to install from npm once the system is in place; the rest of [added] comes as archives. */
+    private val fromNpm: List<Agent> = added.mapNotNull(Agent::fromNpmPart)
+    private val archived: List<String> = added.filter { Agent.fromNpmPart(it) == null }
+
+    /** The parts the system has once the archives are in, before anything comes from npm. */
+    val partsBeforeNpm: Set<String> = (parts - fromNpm.map { it.part }.toSet()).toSet()
 
     /** Speech models still to download; one that is there already stays as it is. */
     private val models = selection.speech.sortedBy { it.ordinal }.filterNot { it.isInstalled(paths) }
 
     val tasks: List<InstallTask> = buildList {
-        added.forEach { name ->
+        archived.forEach { name ->
             val part = manifest.part(name)
             val file = RemoteFile(name, part.size, part.sha256, part.url)
             add(InstallTask.Download(downloadLabel(name), listOf(file to archiveOf(paths, name))))
@@ -72,18 +83,24 @@ class InstallPlan(
             val files = model.files.map { it to model.target(paths, it) }
             add(InstallTask.Download(StepLabel(R.string.step_download_model, model.title), files))
         }
-        added.forEach { name ->
+        archived.forEach { name ->
             add(InstallTask.Unpack(unpackLabel(name), name, archiveOf(paths, name), manifest.part(name).entries))
         }
         add(InstallTask.Check(StepLabel(R.string.step_check), checkScript()))
+        fromNpm.forEach { agent ->
+            add(InstallTask.FromNpm(StepLabel(R.string.step_install_npm_agent, agent.title), agent.part, agent.npmInstallScript()))
+        }
     }
 
     /** Bytes still to download, with the whole of anything partly downloaded. */
     val downloadSize: Long = tasks.filterIsInstance<InstallTask.Download>().sumOf { it.size }
 
+    /** About how much the installation downloads in all, with what npm will bring. */
+    val totalDownload: Long = downloadSize + fromNpm.sumOf { it.npmDownload }
+
     /** Free space the installation needs: downloads, the unpacked system and some room to work. */
     val requiredSpace: Long =
-        downloadSize + added.sumOf { manifest.part(it).unpackedSize } + MARGIN
+        totalDownload + archived.sumOf { manifest.part(it).unpackedSize } + fromNpm.sumOf { it.npmUnpacked } + MARGIN
 
     /** Archives this plan downloads; anything else in the download folder is left over. */
     val archives: Set<File> = tasks.filterIsInstance<InstallTask.Download>().flatMap { it.files.map { f -> f.second } }
@@ -112,7 +129,8 @@ class InstallPlan(
         add("bun --version")
         add("python3 --version")
         add("ffmpeg -hide_banner -version | head -n 1")
-        Agent.entries.filter { it.part in parts }.forEach { add(it.versionCommand) }
+        // An agent from npm checks itself as it is installed.
+        Agent.entries.filter { it.part in partsBeforeNpm && !it.fromNpm }.forEach { add(it.versionCommand) }
         if (EnvironmentManifest.WHISPER in parts) add("whisper-cli --help > /dev/null && gigaam --help > /dev/null")
     }.joinToString(" && ")
 
