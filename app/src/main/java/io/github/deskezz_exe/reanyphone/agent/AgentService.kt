@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import io.github.deskezz_exe.reanyphone.MainActivity
 import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.ReAnyPhoneApp
+import io.github.deskezz_exe.reanyphone.setup.AppLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,6 +29,10 @@ import kotlinx.coroutines.launch
  * halfway. Shown as a notification with a button that stops the agent.
  */
 class AgentService : Service() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLanguage.wrap(base))
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val wakeLock by lazy {
         getSystemService(PowerManager::class.java)

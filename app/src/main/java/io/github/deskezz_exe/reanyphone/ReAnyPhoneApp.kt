@@ -1,10 +1,12 @@
 package io.github.deskezz_exe.reanyphone
 
 import android.app.Application
+import android.content.Context
 import io.github.deskezz_exe.reanyphone.agent.AgentServer
 import io.github.deskezz_exe.reanyphone.install.Installer
 import io.github.deskezz_exe.reanyphone.linux.LinuxEnvironment
 import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
+import io.github.deskezz_exe.reanyphone.setup.AppLanguage
 import io.github.deskezz_exe.reanyphone.setup.AppSettings
 import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
 import io.github.deskezz_exe.reanyphone.setup.PhoneFiles
@@ -22,6 +24,10 @@ import io.github.deskezz_exe.reanyphone.system.MemoryMonitor
 
 /** Holds the parts of the app that live as long as its process: the installer, the agent and the rest. */
 class ReAnyPhoneApp : Application() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLanguage.wrap(base))
+    }
+
     /** Whether the last agent was started on opening; once per run of the app. */
     var warmedUp = false
     val paths by lazy { LinuxPaths.of(this) }

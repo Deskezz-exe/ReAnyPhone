@@ -127,6 +127,8 @@
     <string name="home_switch">Switch</string>
     <string name="home_install_text">Downloads %1$s and needs about %2$s of free space. The agent you have stays.</string>
     <string name="settings_title">Settings</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">As on the phone</string>
     <string name="settings_agents">Agents</string>
     <string name="settings_phone_files_text">Let the agents see Download, DCIM, Movies and the other shared folders, at /sdcard.</string>
     <string name="settings_light_page">Light agent page</string>

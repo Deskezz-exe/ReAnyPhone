@@ -2,6 +2,7 @@ package io.github.deskezz_exe.reanyphone.ui
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +40,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.deskezz_exe.reanyphone.BuildConfig
 import io.github.deskezz_exe.reanyphone.R
+import io.github.deskezz_exe.reanyphone.setup.AppLanguage
 
 /** The app's own settings: what the agents may see, how the app saves memory and keeps working in the background. */
 @Composable
@@ -65,6 +70,9 @@ fun SettingsScreen(viewModel: AppViewModel) {
                     .padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                Section(stringResource(R.string.settings_language))
+                LanguageButtons()
+                HorizontalDivider()
                 Section(stringResource(R.string.settings_agents))
                 SwitchRow(
                     title = stringResource(R.string.phone_files),
@@ -98,6 +106,30 @@ fun SettingsScreen(viewModel: AppViewModel) {
             }
         }
     }
+}
+
+/** One button per language; a tap draws the app again in that language. */
+@Composable
+private fun LanguageButtons() {
+    val activity = LocalActivity.current ?: return
+    val current = remember { AppLanguage.current(activity) }
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        AppLanguage.TAGS.forEachIndexed { index, tag ->
+            SegmentedButton(
+                selected = tag == current,
+                onClick = { if (tag != current) AppLanguage.set(activity, tag) },
+                shape = SegmentedButtonDefaults.itemShape(index, AppLanguage.TAGS.size),
+            ) { Text(languageName(tag)) }
+        }
+    }
+}
+
+/** Each language is named in itself, so it can be found whatever language the app is in now. */
+@Composable
+private fun languageName(tag: String): String = when (tag) {
+    "en" -> "English"
+    "ru" -> "Русский"
+    else -> stringResource(R.string.language_system)
 }
 
 @Composable

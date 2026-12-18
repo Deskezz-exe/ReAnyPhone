@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import io.github.deskezz_exe.reanyphone.MainActivity
 import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.ReAnyPhoneApp
+import io.github.deskezz_exe.reanyphone.setup.AppLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,10 @@ import kotlinx.coroutines.launch
 
 /** Keeps the app alive while [BackgroundJobs] work, and shows them in a notification. */
 class JobsService : Service() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLanguage.wrap(base))
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val wakeLock by lazy {

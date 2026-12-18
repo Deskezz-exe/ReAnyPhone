@@ -1,6 +1,7 @@
 package io.github.deskezz_exe.reanyphone
 
 import android.Manifest
+import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import io.github.deskezz_exe.reanyphone.setup.AppLanguage
 import io.github.deskezz_exe.reanyphone.ui.AgentScreen
 import io.github.deskezz_exe.reanyphone.ui.AppViewModel
 import io.github.deskezz_exe.reanyphone.ui.CleanupScreen
@@ -29,6 +31,10 @@ import io.github.deskezz_exe.reanyphone.ui.TerminalScreen
 import io.github.deskezz_exe.reanyphone.ui.UpdatesScreen
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLanguage.wrap(base))
+    }
+
     private val viewModel: AppViewModel by viewModels()
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 

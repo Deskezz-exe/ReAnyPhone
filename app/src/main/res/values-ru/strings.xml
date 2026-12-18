@@ -125,6 +125,8 @@
     <string name="home_switch">Переключить</string>
     <string name="home_install_text">Скачается %1$s, нужно около %2$s свободного места. Установленный агент останется.</string>
     <string name="settings_title">Настройки</string>
+    <string name="settings_language">Язык</string>
+    <string name="language_system">Как в системе</string>
     <string name="settings_agents">Агенты</string>
     <string name="settings_phone_files_text">Агенты видят Download, DCIM, Movies и другие общие папки — по пути /sdcard.</string>
     <string name="settings_light_page">Лёгкая страница агента</string>

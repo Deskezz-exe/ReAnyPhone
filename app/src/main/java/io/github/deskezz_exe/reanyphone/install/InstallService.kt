@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import io.github.deskezz_exe.reanyphone.MainActivity
 import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.ReAnyPhoneApp
+import io.github.deskezz_exe.reanyphone.setup.AppLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,6 +27,10 @@ import kotlinx.coroutines.launch
 
 /** Keeps the installation going while the app is in the background and shows it as a notification. */
 class InstallService : Service() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLanguage.wrap(base))
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val wakeLock by lazy {
