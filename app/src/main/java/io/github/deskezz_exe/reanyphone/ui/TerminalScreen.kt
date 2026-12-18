@@ -70,6 +70,7 @@ fun TerminalScreen(viewModel: AppViewModel, target: TerminalTarget) {
                             closeInBackground = light,
                             bridge = input.bridge,
                             pageButtons = false,
+                            ownTextSize = true,
                             onBack = viewModel::showHome,
                             onPage = { page = it },
                         ) {

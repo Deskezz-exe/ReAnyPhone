@@ -342,6 +342,7 @@ private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentStat
                     closeInBackground = light,
                     bridge = bridge,
                     pageButtons = agent.pageButtons,
+                    ownTextSize = agent.terminal,
                     onBack = viewModel::showHome,
                     onPage = onPage,
                 ) {
@@ -438,6 +439,11 @@ internal fun AgentWeb(
     closeInBackground: Boolean,
     bridge: PageBridge,
     pageButtons: Boolean,
+    /**
+     * A terminal sizes its letters itself: scaled by the system's text size, they no longer fill the cells
+     * it measured, and xterm.js spreads them apart to fill the gaps.
+     */
+    ownTextSize: Boolean = false,
     onBack: () -> Unit,
     onPage: (WebView?) -> Unit,
     onClosed: () -> Unit,
@@ -457,6 +463,7 @@ internal fun AgentWeb(
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.allowFileAccess = false
+            if (ownTextSize) settings.textZoom = 100
             addJavascriptInterface(bridge, "ReAnyPhone")
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(
