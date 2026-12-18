@@ -12,6 +12,9 @@ import io.github.deskezz_exe.reanyphone.net.HttpStatusException
 import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
 import io.github.deskezz_exe.reanyphone.setup.Selection
+import io.github.deskezz_exe.reanyphone.terminal.Programs
+import io.github.deskezz_exe.reanyphone.update.NpmVersions
+import io.github.deskezz_exe.reanyphone.update.Versions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +38,8 @@ class Installer(
     private val paths: LinuxPaths,
     private val linux: LinuxEnvironment,
     val manifest: EnvironmentManifest,
+    /** Told what the system brings, so that only the user's own programs show on the home screen. */
+    private val programs: Programs,
 ) {
     private val running = Mutex()
     private val _state = MutableStateFlow<InstallState>(InstallState.Idle)
@@ -131,6 +136,7 @@ class Installer(
         try {
             withContext(Dispatchers.IO) {
                 prepareDownloads(plan)
+                val programsBefore = if (plan.replacesLinux) null else programs.systemCommands()
                 if (plan.replacesLinux) linux.beginReplacement()
                 var unpackedBefore = 0
                 plan.tasks.forEachIndexed { index, task ->
@@ -169,9 +175,11 @@ class Installer(
                                 GuestSetup.writeInstalled(paths.rootfs, installed)
                             }
                             GuestSetup.writeEnvironment(paths)
+                            programs.recordSystem(programsBefore)
                             check(task.script)
                             show { it.copy(checked = true) }
                         }
+                        is InstallTask.Refresh -> refresh(task.agent)
                         is InstallTask.FromNpm -> {
                             check(task.script)
                             // Counted as installed only once it starts.
@@ -231,6 +239,19 @@ class Installer(
             output.addLast(it)
         }
         if (code != 0) throw ToolCheckException("exit code $code\n${output.joinToString("\n")}")
+    }
+
+    /** The newest version of [agent] from npm, if it is newer than the archive's and starts; else nothing changes. */
+    private suspend fun refresh(agent: Agent) {
+        val latest = NpmVersions.latest(agent) ?: return
+        val current = NpmVersions.installed(paths, agent)
+        if (current != null && !Versions.isNewer(latest, current)) return
+        try {
+            check(agent.npmInstallScript(latest))
+        } catch (e: IOException) {
+            // The new version goes in next to the old one and replaces it only once it starts.
+            Log.w(TAG, "Kept ${agent.id} $current: $latest did not install", e)
+        }
     }
 
     private fun reasonOf(e: Exception) = when {

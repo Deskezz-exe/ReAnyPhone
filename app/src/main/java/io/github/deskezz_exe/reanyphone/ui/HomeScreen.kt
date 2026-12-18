@@ -63,6 +63,9 @@ import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.Selection
 import io.github.deskezz_exe.reanyphone.setup.SpeechModel
 import io.github.deskezz_exe.reanyphone.speech.ModelStatus
+import io.github.deskezz_exe.reanyphone.terminal.Program
+import io.github.deskezz_exe.reanyphone.terminal.TerminalState
+import io.github.deskezz_exe.reanyphone.terminal.TerminalTarget
 import io.github.deskezz_exe.reanyphone.update.Versions
 
 /**
@@ -87,11 +90,18 @@ fun HomeScreen(viewModel: AppViewModel) {
     var removing by remember { mutableStateOf<Agent?>(null) }
     val beingRemoved by viewModel.removingAgents.collectAsState()
     var showingModel by remember { mutableStateOf<SpeechModel?>(null) }
+    val programs by viewModel.programs.collectAsState()
+    val terminals by viewModel.terminals.states.collectAsState()
+    var hiding by remember { mutableStateOf<Program?>(null) }
     BackHandler { activity?.moveTaskToBack(true) }
     LaunchedEffect(Unit) {
         viewModel.warmUp()
         viewModel.refreshSpeechModels()
+        viewModel.refreshPrograms()
     }
+
+    /** Whether the terminal of [target] is open, for the mark on its icon. */
+    fun opened(target: TerminalTarget) = terminals[target.id].let { it is TerminalState.Starting || it is TerminalState.Ready }
 
     fun open(agent: Agent) {
         val other = running
@@ -190,6 +200,14 @@ fun HomeScreen(viewModel: AppViewModel) {
                         ToolIcon(R.drawable.ic_folder, TOOL_FILES)
                     }
                 }
+                item(key = "terminal") {
+                    val shell = TerminalTarget(null)
+                    HomeIcon(
+                        stringResource(R.string.terminal_title),
+                        badge = if (opened(shell)) Badge.Running else null,
+                        onClick = { viewModel.openTerminal(shell) },
+                    ) { ToolIcon(R.drawable.ic_terminal, TOOL_TERMINAL) }
+                }
                 item(key = "cleanup") {
                     HomeIcon(stringResource(R.string.cleanup_title), onClick = viewModel::showCleanup) {
                         ToolIcon(R.drawable.ic_cleanup, TOOL_CLEANUP)
@@ -201,6 +219,18 @@ fun HomeScreen(viewModel: AppViewModel) {
                         badge = if (updateAvailable) Badge.Attention else null,
                         onClick = viewModel::showUpdates,
                     ) { ToolIcon(R.drawable.ic_update, TOOL_UPDATES) }
+                }
+                // What the user installed in a terminal, as on a phone: new apps come last.
+                programs.forEach { program ->
+                    item(key = "program:${program.name}") {
+                        val target = TerminalTarget(program)
+                        HomeIcon(
+                            program.name,
+                            badge = if (opened(target)) Badge.Running else null,
+                            onClick = { viewModel.openTerminal(target) },
+                            onLongClick = { hiding = program },
+                        ) { ProgramIcon(program.name) }
+                    }
                 }
             }
         }
@@ -236,6 +266,22 @@ fun HomeScreen(viewModel: AppViewModel) {
             removing = null
             viewModel.removeAgent(agent)
         }) { removing = null }
+    }
+    hiding?.let { program ->
+        AlertDialog(
+            onDismissRequest = { hiding = null },
+            title = { Text(stringResource(R.string.program_hide_title, program.name)) },
+            text = { Text(stringResource(R.string.program_hide_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    hiding = null
+                    viewModel.hideProgram(program)
+                }) { Text(stringResource(R.string.program_hide)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { hiding = null }) { Text(stringResource(R.string.phone_files_cancel)) }
+            },
+        )
     }
     showingModel?.let { model ->
         ModelDialog(
@@ -328,6 +374,17 @@ private fun BadgeMark(badge: Badge, modifier: Modifier) {
 private fun ToolIcon(@DrawableRes icon: Int, color: Color) {
     Box(Modifier.fillMaxSize().background(color), contentAlignment = Alignment.Center) {
         Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+    }
+}
+
+/** A program from Linux has no icon of its own: the first letters of its name on a colour of its own. */
+@Composable
+private fun ProgramIcon(name: String) {
+    val color = PROGRAM_COLORS[Math.floorMod(name.hashCode(), PROGRAM_COLORS.size)]
+    val letters = name.split('-', '_', '.').filter { it.isNotEmpty() }.take(2)
+        .joinToString("") { it.take(1) }.ifEmpty { name.take(1) }.uppercase()
+    Box(Modifier.fillMaxSize().background(color), contentAlignment = Alignment.Center) {
+        Text(letters, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -584,3 +641,8 @@ private val GRID_WIDTH = 600.dp
 private val TOOL_FILES = Color(0xFF3D7BD9)
 private val TOOL_CLEANUP = Color(0xFFD9822B)
 private val TOOL_UPDATES = Color(0xFF6B5BD2)
+private val TOOL_TERMINAL = Color(0xFF2B2F36)
+private val PROGRAM_COLORS = listOf(
+    Color(0xFF00897B), Color(0xFF5E7CE2), Color(0xFFC2185B), Color(0xFF7CB342),
+    Color(0xFFEF6C00), Color(0xFF8E24AA), Color(0xFF0288D1), Color(0xFF6D4C41),
+)

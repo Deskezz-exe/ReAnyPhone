@@ -25,14 +25,18 @@ data class CleanupItem(
 
 /**
  * Finds what can go without harm: caches, temporary files, leftovers of downloads and old models, and the
- * user's biggest files. Never Linux itself, nor the agents' settings and chats.
+ * user's biggest files. Never Linux itself, nor the agents' settings, sign-ins and chats, nor what a program
+ * downloaded once to work at all, such as AI models or the browser of a test tool.
  */
 class Cleanup(private val paths: LinuxPaths) {
 
-    /** [downloadsBusy] keeps away from downloads that something is still working on. */
-    fun scan(downloadsBusy: Boolean): List<CleanupItem> = buildList {
+    /**
+     * [downloadsBusy] keeps away from downloads that something is still working on; [linuxBusy], from
+     * temporary files that an agent or a terminal running now may be using.
+     */
+    fun scan(downloadsBusy: Boolean, linuxBusy: Boolean): List<CleanupItem> = buildList {
         group("caches", R.string.cleanup_caches, R.string.cleanup_caches_text, caches(), true, touchesAgent = true)
-        group("temporary", R.string.cleanup_temporary, R.string.cleanup_temporary_text, temporary(), true, touchesAgent = true)
+        group("temporary", R.string.cleanup_temporary, R.string.cleanup_temporary_text, temporary(linuxBusy), true)
         if (!downloadsBusy) {
             group("downloads", R.string.cleanup_downloads, R.string.cleanup_downloads_text, children(paths.downloads), true)
             group("models", R.string.cleanup_models, R.string.cleanup_models_text, oldModels(), true)
@@ -72,10 +76,25 @@ class Cleanup(private val paths: LinuxPaths) {
 
     private fun home(path: String) = File(paths.userHome, path)
 
-    /** What package managers and tools keep to work faster next time; they download it again when needed. */
-    private fun caches() = CACHES.map(::home).filter { it.exists() }
+    /**
+     * What package managers and tools keep to work faster next time; they download it again when needed. In
+     * ~/.cache that is all but what programs need to work and would download again only at length.
+     */
+    private fun caches(): List<File> {
+        val cache = home(".cache")
+        val inCache = children(cache).filter { it.name !in KEEP_IN_CACHE }
+        return inCache + CACHES.map(::home).filter { it.exists() }
+    }
 
-    private fun temporary() = children(File(paths.rootfs, "tmp")) + children(paths.prootTmp)
+    /**
+     * What programs left in /tmp. While Linux runs something, only what is a day old: a program running now
+     * may use the rest, and proot's own files are in use.
+     */
+    private fun temporary(linuxBusy: Boolean): List<File> {
+        if (!linuxBusy) return children(File(paths.rootfs, "tmp")) + children(paths.prootTmp)
+        val dayAgo = System.currentTimeMillis() - DAY_MS
+        return children(File(paths.rootfs, "tmp")).filter { it.lastModified() < dayAgo }
+    }
 
     /** Whisper models from earlier versions of the app, and unfinished downloads of models no longer offered. */
     private fun oldModels(): List<File> {
@@ -100,14 +119,23 @@ class Cleanup(private val paths: LinuxPaths) {
         const val BIG_FILE = 20L * 1024 * 1024
         const val MAX_BIG_FILES = 30
 
+        const val DAY_MS = 24L * 60 * 60 * 1000
+
+        /**
+         * In ~/.cache, what stays: OpenCode's providers and plugins, AI models (Hugging Face, PyTorch,
+         * Whisper) and the browsers of Playwright and Puppeteer. Without them the agent's tools stop working
+         * until they download it all again.
+         */
+        val KEEP_IN_CACHE = setOf("opencode", "huggingface", "torch", "whisper", "ms-playwright", "puppeteer")
+
         val CACHES = listOf(
-            ".cache",
             ".npm/_cacache",
             ".npm/_logs",
             ".npm/_npx",
             ".bun/install/cache",
             ".local/share/pnpm/store",
             ".node-gyp",
+            ".codex/log",
         )
     }
 }

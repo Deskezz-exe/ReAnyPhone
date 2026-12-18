@@ -58,11 +58,34 @@ class UserFilesTest {
         File(paths.userHome, ".local/share/whisper").mkdirs()
         File(paths.userHome, ".local/share/whisper/ggml-small.bin").writeBytes(ByteArray(10))
 
-        val items = Cleanup(paths).scan(downloadsBusy = false)
+        val items = Cleanup(paths).scan(downloadsBusy = false, linuxBusy = false)
 
         assertEquals(setOf("caches", "models", "file:" + File(paths.userHome, "workspace/video.mp4").path), items.map { it.id }.toSet())
         assertTrue(items.single { it.id == "caches" }.selected)
         assertFalse(items.single { it.id.startsWith("file:") }.selected)
         assertTrue(items.none { item -> item.files.any { it.path.contains(".config") } })
+    }
+
+    @Test
+    fun `cleanup keeps the agents' caches, AI models and what Linux uses now`() {
+        val base = folder.newFolder("busy")
+        val paths = LinuxPaths(File(base, "lib"), File(base, "linux"), File(base, "home"))
+        listOf(".cache/pip", ".cache/opencode", ".cache/huggingface", ".cache/ms-playwright").forEach {
+            File(paths.userHome, it).mkdirs()
+            File(paths.userHome, "$it/data").writeBytes(ByteArray(1000))
+        }
+        val tmp = File(paths.rootfs, "tmp").apply { mkdirs() }
+        val old = File(tmp, "old.txt").apply { writeText("old") }
+        old.setLastModified(System.currentTimeMillis() - 2 * 24 * 60 * 60 * 1000L)
+        File(tmp, "fresh.txt").writeText("fresh")
+        paths.prootTmp.mkdirs()
+        File(paths.prootTmp, "proot-glue").writeText("in use")
+
+        val items = Cleanup(paths).scan(downloadsBusy = false, linuxBusy = true)
+
+        assertEquals(listOf(File(paths.userHome, ".cache/pip")), items.single { it.id == "caches" }.files)
+        assertEquals(listOf(old), items.single { it.id == "temporary" }.files)
+        val idle = Cleanup(paths).scan(downloadsBusy = false, linuxBusy = false)
+        assertEquals(3, idle.single { it.id == "temporary" }.files.size)
     }
 }

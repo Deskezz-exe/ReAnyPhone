@@ -2,17 +2,16 @@
 <resources>
     <!-- Первый запуск -->
     <string name="setup_title">Ваш AI-агент прямо на этом устройстве</string>
-    <string name="setup_subtitle">Выберите агента, который будет здесь работать. Он монтирует видео, делает картинки, пишет код и тексты — всё, что потянет устройство.</string>
-    <string name="setup_agent">Агент</string>
+    <string name="setup_subtitle">Он монтирует видео, делает картинки, пишет код и тексты — всё, что потянет устройство. При первом запуске скачается:</string>
     <string name="agent_opencode_description">Агент с открытым кодом, работает с моделями многих провайдеров.</string>
     <string name="agent_deepseek_description">DeepSeek Harness — официальный агент от DeepSeek.</string>
     <string name="agent_claude_description">Claude Code — агент для кода от Anthropic. Вход через аккаунт Claude или ключ API.</string>
     <string name="agent_codex_description">Codex — агент для кода от OpenAI. Вход через аккаунт ChatGPT или ключ API.</string>
-    <string name="setup_always">Скачивается всегда: Debian Linux с Node.js, Python, ffmpeg, ImageMagick и другими инструментами для работы агента, %1$s.</string>
+    <string name="setup_linux_text">Debian с Node.js, Python, ffmpeg, ImageMagick и другими инструментами для работы агента.</string>
+    <string name="setup_later">Другие агенты (DeepSeek, Claude Code, Codex) и модели речи — на главном экране: добавить или удалить можно в любой момент.</string>
     <string name="setup_total">К скачиванию: %1$s</string>
     <string name="setup_space">Нужно около %1$s свободного места</string>
     <string name="setup_no_space">Не хватает места: нужно %1$s, свободно %2$s</string>
-    <string name="setup_pick_agent">Выберите агента, чтобы продолжить</string>
     <string name="button_exit">Выйти</string>
     <string name="button_install">Установить</string>
 
@@ -43,6 +42,7 @@
     <string name="step_install_npm_agent">Скачать и установить %1$s из npm</string>
     <string name="step_unpack_whisper">Установить программы распознавания речи</string>
     <string name="step_check">Проверить, что всё запускается</string>
+    <string name="step_refresh_agent">Поставить самую новую версию %1$s, если она есть в npm</string>
     <string name="install_channel">Установка</string>
     <string name="install_notification_title">Установка ReAnyPhone</string>
     <string name="install_done_title">ReAnyPhone установлен</string>
@@ -140,8 +140,7 @@
     <string name="settings_start_on_open_text">Последний агент запускается сразу, поэтому к моменту, когда вы его откроете, он обычно уже готов. Занимает память, даже если вы зашли только в настройки.</string>
 
     <!-- Speech, files, cleanup and updates -->
-    <string name="setup_speech">Распознавание речи</string>
-    <string name="setup_speech_text">Для кнопки микрофона и для агента: речь из аудио и видео превращается в текст без интернета. Модели можно добавить или удалить потом на главном экране.</string>
+    <string name="setup_speech_text">Распознавание речи для кнопки микрофона и для агента, без интернета.</string>
     <string name="speech_gigaam_languages">Русский · английский</string>
     <string name="speech_whisper_languages">Другие языки</string>
     <string name="speech_select">Выбрать</string>
@@ -196,7 +195,7 @@
     <string name="cleanup_cleaning">Удаляю…</string>
     <string name="cleanup_nothing">Чистить нечего.</string>
     <string name="cleanup_caches">Кэши программ</string>
-    <string name="cleanup_caches_text">npm, pnpm, Bun, pip и другие хранят здесь загрузки, чтобы работать быстрее; при необходимости скачают заново.</string>
+    <string name="cleanup_caches_text">npm, pnpm, Bun, pip и другие хранят здесь загрузки, чтобы работать быстрее; при необходимости скачают заново. AI-модели и браузеры для тестов остаются.</string>
     <string name="cleanup_temporary">Временные файлы</string>
     <string name="cleanup_temporary_text">То, что программы оставили в /tmp.</string>
     <string name="cleanup_downloads">Остатки загрузок</string>
@@ -241,7 +240,7 @@
     <string name="home_install_version">Версия: %1$s</string>
     <string name="home_latest_checking">Проверяю последнюю версию…</string>
     <string name="home_latest_unknown">Не удалось проверить новую версию: нет связи.</string>
-    <string name="home_latest_newer">В npm уже есть %1$s: обновить до неё можно после установки, в «Обновлениях».</string>
+    <string name="home_latest_newer">В npm есть %1$s: установится сразу она.</string>
     <string name="home_latest_same">Это последняя версия.</string>
     <string name="home_latest_npm">Установится последняя версия из npm: %1$s.</string>
     <string name="home_install_npm_text">Скачается около %1$s, нужно около %2$s свободного места. Установленный агент останется. Вход в аккаунт — в самом агенте, после запуска.</string>
@@ -249,4 +248,13 @@
     <string name="speech_in_use">Используется для микрофона</string>
     <string name="speech_download_size">Скачать · %1$s</string>
     <string name="speech_close">Закрыть</string>
+    <string name="terminal_title">Терминал</string>
+    <string name="terminal_running">%1$s открыт в терминале</string>
+    <string name="terminal_starting">Открываю терминал…</string>
+    <string name="terminal_ended">Сеанс терминала завершён</string>
+    <string name="terminal_open_again">Открыть снова</string>
+    <string name="terminal_close">Закрыть</string>
+    <string name="program_hide_title">Убрать %1$s с главного экрана?</string>
+    <string name="program_hide_text">Программа останется в Linux и запускается из терминала.</string>
+    <string name="program_hide">Убрать</string>
 </resources>

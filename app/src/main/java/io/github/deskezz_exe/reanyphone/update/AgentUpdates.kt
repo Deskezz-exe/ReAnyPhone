@@ -5,7 +5,6 @@ import android.util.Log
 import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.linux.LinuxEnvironment
 import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
-import io.github.deskezz_exe.reanyphone.net.Http
 import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.system.BackgroundJobs
 import kotlinx.coroutines.CancellationException
@@ -15,10 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-import java.io.File
 import java.io.IOException
 
 /** An agent's versions: what runs, what an update would replace it with, and what a rollback brings back. */
@@ -46,15 +41,14 @@ class AgentUpdates(
     private val linux: LinuxEnvironment,
     private val jobs: BackgroundJobs,
 ) {
-    private val json = Json { ignoreUnknownKeys = true }
     private val _states = MutableStateFlow(Agent.entries.associateWith { AgentUpdateState.Idle as AgentUpdateState })
     val states: StateFlow<Map<Agent, AgentUpdateState>> = _states.asStateFlow()
 
     suspend fun versions(agent: Agent, lookOnline: Boolean): AgentVersions = withContext(Dispatchers.IO) {
         AgentVersions(
-            installed = versionIn(agent.optDir, agent),
-            previous = versionIn(agent.optDir + PREVIOUS, agent),
-            latest = if (lookOnline) latest(agent) else null,
+            installed = NpmVersions.installed(paths, agent),
+            previous = NpmVersions.installed(paths, agent, agent.optDir + PREVIOUS),
+            latest = if (lookOnline) NpmVersions.latest(agent) else null,
         )
     }
 
@@ -97,7 +91,7 @@ class AgentUpdates(
                     if (line.isNotBlank()) set(agent, AgentUpdateState.Working(line.take(MAX_LINE)))
                 }
                 if (code != 0) throw IOException("exit code $code\n" + log.joinToString("\n"))
-                set(agent, AgentUpdateState.Done(versionIn(agent.optDir, agent).orEmpty()))
+                set(agent, AgentUpdateState.Done(NpmVersions.installed(paths, agent).orEmpty()))
             } catch (e: CancellationException) {
                 set(agent, AgentUpdateState.Idle)
                 throw e
@@ -113,29 +107,6 @@ class AgentUpdates(
     fun forget(agent: Agent) = set(agent, AgentUpdateState.Idle)
 
     private fun set(agent: Agent, state: AgentUpdateState) = _states.update { it + (agent to state) }
-
-    /** The version in the package.json of [agent] installed in [optDir], if it is there. */
-    private fun versionIn(optDir: String, agent: Agent): String? {
-        val file = File(paths.rootfs, optDir.removePrefix("/") + "/lib/node_modules/${agent.npmPackage}/package.json")
-        if (!file.isFile) return null
-        return try {
-            json.parseToJsonElement(file.readText()).jsonObject["version"]?.jsonPrimitive?.content
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    /** The version npm calls latest. */
-    private suspend fun latest(agent: Agent): String? = try {
-        val text = Http.fetchText(
-            "https://registry.npmjs.org/${agent.npmPackage}",
-            mapOf("Accept" to "application/vnd.npm.install-v1+json"),
-        )
-        json.parseToJsonElement(text).jsonObject["dist-tags"]?.jsonObject?.get("latest")?.jsonPrimitive?.content
-    } catch (e: IOException) {
-        Log.i(TAG, "Could not ask npm about ${agent.npmPackage}: $e")
-        null
-    }
 
     private companion object {
         const val TAG = "AgentUpdates"

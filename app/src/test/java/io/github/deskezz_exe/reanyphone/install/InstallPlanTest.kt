@@ -1,6 +1,7 @@
 package io.github.deskezz_exe.reanyphone.install
 
 import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
+import io.github.deskezz_exe.reanyphone.R
 import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.EnvironmentManifest
 import io.github.deskezz_exe.reanyphone.setup.Selection
@@ -50,8 +51,9 @@ class InstallPlanTest {
         assertEquals(4, downloads.size)
         assertEquals(400 + 80 + 5 + SpeechModel.GigaAM.size, plan.downloadSize)
         assertEquals(listOf("base", "deepseek", "whisper"), plan.tasks.filterIsInstance<InstallTask.Unpack>().map { it.part })
-        assertTrue(plan.tasks.last() is InstallTask.Check)
-        assertTrue((plan.tasks.last() as InstallTask.Check).script.contains("dsh --version"))
+        assertTrue(plan.tasks.filterIsInstance<InstallTask.Check>().single().script.contains("dsh --version"))
+        // The archive's DeepSeek is checked first; then npm may bring a newer one.
+        assertEquals(InstallTask.Refresh(StepLabel(R.string.step_refresh_agent, "DeepSeek"), Agent.DeepSeek), plan.tasks.last())
     }
 
     @Test
@@ -60,7 +62,7 @@ class InstallPlanTest {
 
         assertEquals(listOf("base", "opencode"), plan.parts)
         assertEquals(450L, plan.downloadSize)
-        assertFalse((plan.tasks.last() as InstallTask.Check).script.contains("whisper"))
+        assertFalse(plan.tasks.filterIsInstance<InstallTask.Check>().single().script.contains("whisper"))
     }
 
     @Test
@@ -86,7 +88,7 @@ class InstallPlanTest {
         assertEquals(setOf("base", "opencode"), plan.partsBeforeNpm)
         assertEquals(0L, plan.downloadSize)
         assertEquals(Agent.ClaudeCode.npmDownload, plan.totalDownload)
-        assertTrue(plan.tasks.none { it is InstallTask.Download || it is InstallTask.Unpack })
+        assertTrue(plan.tasks.none { it is InstallTask.Download || it is InstallTask.Unpack || it is InstallTask.Refresh })
         val npm = plan.tasks.last() as InstallTask.FromNpm
         assertEquals("claude", npm.part)
         assertTrue(npm.script.contains("npm install -g --prefix /opt/claude.new"))
@@ -157,8 +159,10 @@ class InstallPlanTest {
             plan.tasks.filterIsInstance<InstallTask.Download>().flatMap { task -> task.files.map { it.first.url } },
         )
         assertEquals(80L, plan.downloadSize)
-        val script = (plan.tasks.last() as InstallTask.Check).script
+        val script = plan.tasks.filterIsInstance<InstallTask.Check>().single().script
         assertTrue(script.contains("dsh --version") && script.contains("opencode --version"))
+        // Only the added agent looks for a newer version; the other one is the user's to update.
+        assertEquals(listOf(Agent.DeepSeek), plan.tasks.filterIsInstance<InstallTask.Refresh>().map { it.agent })
     }
 
     @Test

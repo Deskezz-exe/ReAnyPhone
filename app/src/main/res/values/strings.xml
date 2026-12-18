@@ -4,17 +4,16 @@
 
     <!-- First launch -->
     <string name="setup_title">Your AI agent, right on this device</string>
-    <string name="setup_subtitle">Pick the agent that will work here. It can edit video, make pictures, write code and text: anything this device can handle.</string>
-    <string name="setup_agent">Agent</string>
+    <string name="setup_subtitle">It edits video, makes pictures, writes code and text: anything this device can handle. The first start downloads:</string>
     <string name="agent_opencode_description">Open-source agent that works with models from many providers.</string>
     <string name="agent_deepseek_description">DeepSeek Harness, the official agent from DeepSeek.</string>
     <string name="agent_claude_description">Claude Code, the coding agent from Anthropic. Sign in with a Claude account or an API key.</string>
     <string name="agent_codex_description">Codex, the coding agent from OpenAI. Sign in with a ChatGPT account or an API key.</string>
-    <string name="setup_always">Always downloaded: Debian Linux with Node.js, Python, ffmpeg, ImageMagick and the other tools the agent works with, %1$s.</string>
+    <string name="setup_linux_text">Debian with Node.js, Python, ffmpeg, ImageMagick and the other tools the agent works with.</string>
+    <string name="setup_later">Other agents (DeepSeek, Claude Code, Codex) and speech models are on the home screen: add or remove them any time.</string>
     <string name="setup_total">To download: %1$s</string>
     <string name="setup_space">Needs about %1$s of free space</string>
     <string name="setup_no_space">Not enough free space: %1$s needed, %2$s free</string>
-    <string name="setup_pick_agent">Pick an agent to continue</string>
     <string name="button_exit">Exit</string>
     <string name="button_install">Install</string>
 
@@ -45,6 +44,7 @@
     <string name="step_install_npm_agent">Download and install %1$s from npm</string>
     <string name="step_unpack_whisper">Install the speech recognition programs</string>
     <string name="step_check">Check that everything starts</string>
+    <string name="step_refresh_agent">Install the newest %1$s, if npm has one</string>
     <string name="install_channel">Installation</string>
     <string name="install_notification_title">Installing ReAnyPhone</string>
     <string name="install_done_title">ReAnyPhone is installed</string>
@@ -142,8 +142,7 @@
     <string name="settings_start_on_open_text">The last agent you used starts right away, so it is usually ready by the time you open it. It takes memory even if you only came for the settings.</string>
 
     <!-- Speech, files, cleanup and updates -->
-    <string name="setup_speech">Speech recognition</string>
-    <string name="setup_speech_text">For the microphone button and for the agent: speech in audio and video becomes text, without the internet. You can add or remove models later on the home screen.</string>
+    <string name="setup_speech_text">Speech recognition for the microphone button and for the agent, without the internet.</string>
     <string name="speech_gigaam_languages">Russian · English</string>
     <string name="speech_whisper_languages">Other languages</string>
     <string name="speech_select">Use</string>
@@ -198,7 +197,7 @@
     <string name="cleanup_cleaning">Deleting…</string>
     <string name="cleanup_nothing">Nothing to clean up.</string>
     <string name="cleanup_caches">Program caches</string>
-    <string name="cleanup_caches_text">npm, pnpm, Bun, pip and others keep downloads here to work faster; they download them again when needed.</string>
+    <string name="cleanup_caches_text">npm, pnpm, Bun, pip and others keep downloads here to work faster and fetch them again when needed. AI models and the browsers of test tools stay.</string>
     <string name="cleanup_temporary">Temporary files</string>
     <string name="cleanup_temporary_text">What programs left in /tmp.</string>
     <string name="cleanup_downloads">Leftover downloads</string>
@@ -243,7 +242,7 @@
     <string name="home_install_version">Version: %1$s</string>
     <string name="home_latest_checking">Looking for the latest version…</string>
     <string name="home_latest_unknown">Could not look for a newer version: no connection.</string>
-    <string name="home_latest_newer">npm already has %1$s: update to it after installing, in Updates.</string>
+    <string name="home_latest_newer">npm has %1$s: that version will be installed.</string>
     <string name="home_latest_same">This is the latest version.</string>
     <string name="home_latest_npm">The latest version from npm will be installed: %1$s.</string>
     <string name="home_install_npm_text">Downloads about %1$s and needs about %2$s of free space. The agent you have stays. You sign in inside the agent, after it starts.</string>
@@ -251,4 +250,13 @@
     <string name="speech_in_use">Used by the microphone</string>
     <string name="speech_download_size">Download · %1$s</string>
     <string name="speech_close">Close</string>
+    <string name="terminal_title">Terminal</string>
+    <string name="terminal_running">%1$s is open in the terminal</string>
+    <string name="terminal_starting">Opening the terminal…</string>
+    <string name="terminal_ended">The terminal session has ended</string>
+    <string name="terminal_open_again">Open again</string>
+    <string name="terminal_close">Close</string>
+    <string name="program_hide_title">Remove %1$s from the home screen?</string>
+    <string name="program_hide_text">The program stays in Linux: it still runs from the terminal.</string>
+    <string name="program_hide">Remove</string>
 </resources>

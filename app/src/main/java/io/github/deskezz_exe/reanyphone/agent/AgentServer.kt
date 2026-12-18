@@ -1,14 +1,15 @@
 package io.github.deskezz_exe.reanyphone.agent
 
 import android.os.SystemClock
-import android.util.Base64
 import android.util.Log
 import io.github.deskezz_exe.reanyphone.install.GuestSetup
 import io.github.deskezz_exe.reanyphone.linux.LinuxEnvironment
 import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
+import io.github.deskezz_exe.reanyphone.net.LocalServer
 import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.PhoneFiles
 import io.github.deskezz_exe.reanyphone.setup.Selection
+import io.github.deskezz_exe.reanyphone.terminal.TerminalPage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -23,11 +24,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.URL
-import java.security.SecureRandom
 
 /** A user name and password the web interface asks for. */
 data class Login(val user: String, val password: String)
@@ -113,8 +109,8 @@ class AgentServer(
         try {
             val bindings = phoneFiles.bindings()
             prepare(selection, phoneFiles = bindings.isNotEmpty())
-            val port = freePort()
-            val password = newPassword()
+            val port = LocalServer.freePort()
+            val password = LocalServer.newPassword()
             coroutineScope {
                 val process = launch {
                     val code = linux.run(
@@ -129,13 +125,13 @@ class AgentServer(
                         when (selection.agent) {
                             Agent.OpenCode -> {
                                 val login = Login("opencode", password)
-                                awaitAnswer("http://127.0.0.1:$port/", login)
+                                LocalServer.awaitAnswer("http://127.0.0.1:$port/", login.user, login.password)
                                 AgentState.Ready("http://127.0.0.1:$port/", login)
                             }
                             Agent.DeepSeek -> AgentState.Ready(printedUrl.await(), null)
                             Agent.ClaudeCode, Agent.Codex -> {
-                                awaitAnswer("http://127.0.0.1:$port/", null)
-                                AgentState.Ready("http://127.0.0.1:$port/?t=$password", null)
+                                LocalServer.awaitAnswer("http://127.0.0.1:$port/")
+                                AgentState.Ready(TerminalPage.url(port, password), null)
                             }
                         }
                     }
@@ -168,12 +164,7 @@ class AgentServer(
             // Claude Code does not read AGENTS.md: it gets the rules at its start.
             Agent.ClaudeCode, Agent.Codex -> Unit
         }
-        if (selection.agent.terminal) {
-            // Written on every start, so that an update of the app brings its terminal along.
-            val folder = File(paths.rootfs, TERMINAL_DIR.removePrefix("/"))
-            folder.mkdirs()
-            TERMINAL_FILES.forEach { File(folder, it).writeBytes(asset("terminal/$it")) }
-        }
+        if (selection.agent.terminal) TerminalPage.install(paths, asset)
     }
 
     /** Writes the agent's settings the first time; after that they are the user's to change. */
@@ -209,41 +200,7 @@ class AgentServer(
         """
     }.trimIndent()
 
-    /** The command that shows a program in the terminal page; the program and its arguments follow it. */
-    private fun terminal(port: Int, password: String) =
-        "python3 $TERMINAL_DIR/server.py --port $port --token $password --root $TERMINAL_DIR --"
-
-
-    /** Waits until [url] answers with a success, retrying while the server starts. */
-    private suspend fun awaitAnswer(url: String, login: Login?) = withContext(Dispatchers.IO) {
-        while (true) {
-            try {
-                val connection = URL(url).openConnection() as HttpURLConnection
-                try {
-                    connection.connectTimeout = 2_000
-                    connection.readTimeout = 5_000
-                    login?.let {
-                        val token = Base64.encodeToString("${it.user}:${it.password}".toByteArray(), Base64.NO_WRAP)
-                        connection.setRequestProperty("Authorization", "Basic $token")
-                    }
-                    if (connection.responseCode in 200..399) return@withContext
-                } finally {
-                    connection.disconnect()
-                }
-            } catch (_: IOException) {
-                // Not listening yet.
-            }
-            delay(POLL_INTERVAL_MS)
-        }
-    }
-
-    private suspend fun freePort(): Int = withContext(Dispatchers.IO) {
-        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
-    }
-
-    /** Other apps on the device can reach the port too, so every run gets its own password. */
-    private fun newPassword(): String =
-        ByteArray(24).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
+    private fun terminal(port: Int, password: String) = TerminalPage.command(port, password)
 
     private companion object {
         const val TAG = "AgentServer"
@@ -251,14 +208,7 @@ class AgentServer(
         const val STABLE_SECONDS = 60L
         const val RESTART_DELAY_MS = 1_000L
         const val START_TIMEOUT_MS = 180_000L
-        const val POLL_INTERVAL_MS = 500L
         const val LOG_LINES = 80
-
-        /** The terminal page for agents without a web interface, inside Linux. */
-        const val TERMINAL_DIR = "/opt/reanyphone-terminal"
-        val TERMINAL_FILES = listOf(
-            "server.py", "index.html", "client.js", "xterm.js", "xterm.css", "addon-fit.js", "addon-web-links.js",
-        )
 
         /** DeepSeek Harness prints its address with a one-time sign-in token: `dsh web: http://…`. */
         val DSH_URL = Regex("""dsh web:\s*(https?://\S+)""")
@@ -277,8 +227,8 @@ class AgentServer(
             # The phone's files
 
             You do not see the phone's own files (Download, DCIM, Movies…). If the user asks for them, tell them to
-            turn on "Phone files" in the app's settings (the gear on its home screen), or to attach the files to
-            the chat.
+            turn on "Phone files" at the top of the agent's page or in the app's settings, or to attach the
+            files to the chat.
         """.trimIndent() + "\n"
 
         /**

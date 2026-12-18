@@ -27,11 +27,14 @@ import java.io.File
 import kotlinx.coroutines.withContext
 import io.github.deskezz_exe.reanyphone.system.AppProcess
 import io.github.deskezz_exe.reanyphone.system.MemorySnapshot
+import io.github.deskezz_exe.reanyphone.terminal.Program
+import io.github.deskezz_exe.reanyphone.terminal.TerminalTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -49,6 +52,9 @@ sealed interface Screen {
     data object Cleanup : Screen
     data object Updates : Screen
     data class AgentPage(val agent: Agent) : Screen
+
+    /** A terminal in Linux: the shell, or a program the user installed. */
+    data class Terminal(val target: TerminalTarget) : Screen
 }
 
 /** Decides which screen to show: the first-launch choice, the installation, the home screen and the rest. */
@@ -90,10 +96,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun showHome() {
         page.value = Screen.Home
+        refreshPrograms()
     }
 
     fun showSettings() {
         page.value = Screen.Settings
+    }
+
+    // Terminals and the programs the user installed in them
+
+    val terminals = app.terminals
+    private val _programs = MutableStateFlow<List<Program>>(emptyList())
+
+    /** The user's own programs in Linux, for the home screen. */
+    val programs: StateFlow<List<Program>> = _programs.asStateFlow()
+
+    /** Looks for programs again: the user may have installed or removed some in a terminal. */
+    fun refreshPrograms() {
+        viewModelScope.launch(Dispatchers.IO) { _programs.value = app.programs.scan() }
+    }
+
+    fun hideProgram(program: Program) {
+        app.programs.hide(program)
+        refreshPrograms()
+    }
+
+    /** Opens the terminal of [target], starting it if it does not run. */
+    fun openTerminal(target: TerminalTarget) {
+        val title = target.program?.name ?: app.getString(R.string.terminal_title)
+        terminals.open(target, title)
+        page.value = Screen.Terminal(target)
+    }
+
+    fun closeTerminal(target: TerminalTarget) {
+        terminals.close(target)
+        showHome()
     }
 
     fun showFiles() {
@@ -185,7 +222,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun scanCleanup(): List<CleanupItem> = withContext(Dispatchers.IO) {
         val busy = installer.isRunning || app.jobs.jobs.value.keys.any { it.startsWith("model:") }
-        app.cleanup.scan(downloadsBusy = busy)
+        val linuxBusy = agentServer.agent.value != null || app.jobs.jobs.value.keys.any { it.startsWith("terminal:") }
+        app.cleanup.scan(downloadsBusy = busy, linuxBusy = linuxBusy)
     }
 
     /** Deletes [items]; an agent that may use them restarts afterwards. Returns the bytes freed. */
@@ -222,9 +260,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return storage.getAllocatableBytes(storage.getUuidForPath(app.filesDir))
     }
 
-    fun install(selection: Selection) {
+    /** The first installation, which ends on the home screen rather than in the agent. */
+    fun installFirst() = install(Selection.FIRST, openAgent = false)
+
+    fun install(selection: Selection, openAgent: Boolean = true) {
         app.selections.save(selection)
-        page.value = Screen.AgentPage(selection.agent)
+        page.value = if (openAgent) Screen.AgentPage(selection.agent) else Screen.Home
         installer.reset()
         requested.value = true
         InstallService.start(app)
@@ -238,7 +279,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun retryInstall() {
-        app.selections.load()?.let(::install)
+        // Ends where the failed one would have: the first installation on the home screen.
+        app.selections.load()?.let { install(it, openAgent = page.value is Screen.AgentPage) }
     }
 
     /** Leaves a failed installation: for the first screen, or home when an agent is installed already. */

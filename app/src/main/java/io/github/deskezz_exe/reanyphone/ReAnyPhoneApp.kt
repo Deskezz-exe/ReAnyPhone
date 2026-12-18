@@ -12,6 +12,8 @@ import io.github.deskezz_exe.reanyphone.setup.SelectionStore
 import io.github.deskezz_exe.reanyphone.files.Cleanup
 import io.github.deskezz_exe.reanyphone.speech.SpeechModels
 import io.github.deskezz_exe.reanyphone.speech.SpeechServer
+import io.github.deskezz_exe.reanyphone.terminal.Programs
+import io.github.deskezz_exe.reanyphone.terminal.TerminalSessions
 import io.github.deskezz_exe.reanyphone.system.BackgroundJobs
 import io.github.deskezz_exe.reanyphone.system.BackgroundWork
 import io.github.deskezz_exe.reanyphone.update.AgentUpdates
@@ -27,7 +29,8 @@ class ReAnyPhoneApp : Application() {
     val selections by lazy { SelectionStore(this) }
     val phoneFiles by lazy { PhoneFiles(this) }
     val settings by lazy { AppSettings(this) }
-    val installer by lazy { Installer(paths, linux, EnvironmentManifest.load(this)) }
+    val programs by lazy { Programs(this, paths) }
+    val installer by lazy { Installer(paths, linux, EnvironmentManifest.load(this), programs) }
     val memoryMonitor by lazy { MemoryMonitor(this, paths) }
     val backgroundWork by lazy { BackgroundWork(this) }
     val jobs by lazy { BackgroundJobs(this) }
@@ -36,6 +39,9 @@ class ReAnyPhoneApp : Application() {
     val cleanup by lazy { Cleanup(paths) }
     val appUpdates by lazy { AppUpdates(this, settings, jobs) }
     val agentUpdates by lazy { AgentUpdates(this, paths, linux, jobs) }
+    val terminals by lazy {
+        TerminalSessions(this, paths, linux, phoneFiles, jobs, asset = { name -> assets.open(name).use { it.readBytes() } })
+    }
     val agentServer by lazy {
         AgentServer(
             paths,

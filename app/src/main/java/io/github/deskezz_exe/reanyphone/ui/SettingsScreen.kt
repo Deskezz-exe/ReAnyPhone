@@ -2,8 +2,6 @@ package io.github.deskezz_exe.reanyphone.ui
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -26,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,7 +36,6 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.deskezz_exe.reanyphone.BuildConfig
 import io.github.deskezz_exe.reanyphone.R
-import io.github.deskezz_exe.reanyphone.setup.PhoneFiles
 
 /** The app's own settings: what the agents may see, how the app saves memory and keeps working in the background. */
 @Composable
@@ -49,10 +44,7 @@ fun SettingsScreen(viewModel: AppViewModel) {
     val phoneFilesOn by viewModel.phoneFilesOn.collectAsState()
     val lightPage by viewModel.settings.lightAgentPage.collectAsState()
     val startOnOpen by viewModel.settings.startOnOpen.collectAsState()
-    var asking by remember { mutableStateOf(false) }
-    val legacyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        viewModel.applyPhoneFiles()
-    }
+    val setPhoneFiles = rememberPhoneFilesToggle(viewModel)
     // The user changes some of these on system pages; read them again on the way back.
     var visits by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
@@ -78,7 +70,8 @@ fun SettingsScreen(viewModel: AppViewModel) {
                     title = stringResource(R.string.phone_files),
                     text = stringResource(R.string.settings_phone_files_text),
                     checked = phoneFilesOn,
-                ) { on -> if (on) asking = true else viewModel.setPhoneFiles(false) }
+                    onChange = setPhoneFiles,
+                )
                 SwitchRow(
                     title = stringResource(R.string.settings_start_on_open),
                     text = stringResource(R.string.settings_start_on_open_text),
@@ -104,33 +97,6 @@ fun SettingsScreen(viewModel: AppViewModel) {
                 ) { Text(stringResource(R.string.settings_source)) }
             }
         }
-    }
-
-    if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text(stringResource(R.string.phone_files_title)) },
-            text = {
-                val hint = if (viewModel.phoneFilesAllowedByAndroid) "" else "\n\n" + stringResource(R.string.phone_files_permission)
-                Text(stringResource(R.string.phone_files_text) + hint)
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    asking = false
-                    viewModel.setPhoneFiles(true)
-                    if (!viewModel.phoneFilesAllowedByAndroid) {
-                        if (PhoneFiles.USES_SETTINGS_PAGE) {
-                            openFirst(context, viewModel.phoneFilesPermissionIntents())
-                        } else {
-                            legacyPermission.launch(PhoneFiles.LEGACY_PERMISSION)
-                        }
-                    }
-                }) { Text(stringResource(R.string.phone_files_allow)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { asking = false }) { Text(stringResource(R.string.phone_files_cancel)) }
-            },
-        )
     }
 }
 

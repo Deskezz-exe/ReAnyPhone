@@ -28,6 +28,12 @@ sealed interface InstallTask {
     /** Starts the installed programs once. */
     data class Check(override val label: StepLabel, val script: String) : InstallTask
 
+    /**
+     * Puts the newest version of [agent] from npm in place of the one its archive brought, if npm has a newer
+     * one. The archive's version stays when npm cannot be reached or the new one does not start.
+     */
+    data class Refresh(override val label: StepLabel, val agent: Agent) : InstallTask
+
     /** Installs the agent of [part] from npm inside the installed system, which [script] does and checks. */
     data class FromNpm(override val label: StepLabel, val part: String, val script: String) : InstallTask
 }
@@ -87,6 +93,9 @@ class InstallPlan(
             add(InstallTask.Unpack(unpackLabel(name), name, archiveOf(paths, name), manifest.part(name).entries))
         }
         add(InstallTask.Check(StepLabel(R.string.step_check), checkScript()))
+        archived.mapNotNull { name -> Agent.entries.firstOrNull { !it.fromNpm && it.part == name } }.forEach { agent ->
+            add(InstallTask.Refresh(StepLabel(R.string.step_refresh_agent, agent.title), agent))
+        }
         fromNpm.forEach { agent ->
             add(InstallTask.FromNpm(StepLabel(R.string.step_install_npm_agent, agent.title), agent.part, agent.npmInstallScript()))
         }

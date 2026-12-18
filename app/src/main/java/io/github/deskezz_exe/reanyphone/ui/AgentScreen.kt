@@ -57,6 +57,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -109,43 +110,18 @@ fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
     var page by remember { mutableStateOf<WebView?>(null) }
     // Whether the keyboard and microphone sit in the page's own bar; OpenCode has one, the others get the app's.
     var inPageBar by remember(agent) { mutableStateOf(agent.pageButtons) }
-    val context = LocalContext.current
     LaunchedEffect(agent) { viewModel.ensureRunning(agent) }
     LifecycleResumeEffect(Unit) {
         viewModel.applyPhoneFiles()
         onPauseOrDispose {}
     }
-    val dictation = rememberDictation(
-        viewModel,
-        onStart = { page?.focusField() },
-        onText = { text ->
-            val open = page
-            if (open != null) open.insertText(text) { copyText(context, text) } else copyText(context, text)
-        },
-    )
-    val keyboardShown = WindowInsets.isImeVisible
-    val keyboard = rememberUpdatedState(keyboardShown)
-    fun toggleKeyboard() {
-        val open = page ?: return
-        if (keyboard.value) {
-            context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(open.windowToken, 0)
-        } else {
-            open.showKeyboard()
-        }
-    }
-    // Once the keyboard is gone, the page's text fields stop opening it by themselves again.
-    LaunchedEffect(keyboardShown, page) {
-        if (!keyboardShown) page?.evaluateJavascript(KEYBOARD_OFF, null)
-    }
-    val bridge = remember { PageBridge() }
-    bridge.onKeyboard = ::toggleKeyboard
-    bridge.onMic = dictation::tap
-    bridge.onBar = { inPageBar = it }
+    val input = rememberPageInput(viewModel) { page }
+    input.bridge.onBar = { inPageBar = it }
     // The page's buttons show what the app's would.
     LaunchedEffect(page, inPageBar) {
         val open = page ?: return@LaunchedEffect
         if (!inPageBar) return@LaunchedEffect
-        snapshotFlow { pageButtonsState(keyboard.value, dictation.state) }.collect { open.evaluateJavascript(it, null) }
+        snapshotFlow { pageButtonsState(input.keyboardShown, input.dictation.state) }.collect { open.evaluateJavascript(it, null) }
     }
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
         TopBar { width ->
@@ -158,16 +134,17 @@ fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            PhoneFilesBarSwitch(viewModel, showLabel = width >= TWO_COLUMNS_WIDTH)
             MemoryChip(memory, attention = false, showLabel = width >= WIDE_WIDTH) { optimizing = true }
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            AgentContent(viewModel, agent, state, bridge) {
+            AgentContent(viewModel, agent, state, input.bridge) {
                 page = it
                 if (it == null) inPageBar = agent.pageButtons
             }
         }
         if (!inPageBar || state !is AgentState.Ready) {
-            InputBar(agent, page, keyboardShown, dictation, ::toggleKeyboard)
+            InputBar(agent.terminal, page, input)
         }
     }
     if (optimizing) {
@@ -189,7 +166,7 @@ private val Agent.pageButtons: Boolean get() = this == Agent.OpenCode
  * the field in use. A terminal also gets the keys a phone keyboard lacks.
  */
 @Composable
-private fun InputBar(agent: Agent, page: WebView?, keyboardShown: Boolean, dictation: Dictation, onKeyboard: () -> Unit) {
+internal fun InputBar(terminal: Boolean, page: WebView?, input: PageInput) {
     BoxWithConstraints(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
         // Narrow screens keep the keys used most: up and down pick in the agents' menus.
         val allArrows = maxWidth >= TERMINAL_WIDE_WIDTH
@@ -200,19 +177,19 @@ private fun InputBar(agent: Agent, page: WebView?, keyboardShown: Boolean, dicta
         ) {
             fun key(name: String) = page?.evaluateJavascript("window.__terminal && window.__terminal.key('$name')", null)
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                if (keyboardShown) {
-                    BarButton(R.drawable.ic_keyboard_hide, stringResource(R.string.keyboard_hide), onClick = onKeyboard)
+                if (input.keyboardShown) {
+                    BarButton(R.drawable.ic_keyboard_hide, stringResource(R.string.keyboard_hide), onClick = input.toggleKeyboard)
                 } else {
-                    BarButton(R.drawable.ic_keyboard, stringResource(R.string.keyboard_show), onClick = onKeyboard)
+                    BarButton(R.drawable.ic_keyboard, stringResource(R.string.keyboard_show), onClick = input.toggleKeyboard)
                 }
-                if (agent.terminal) {
+                if (terminal) {
                     KeyButton("Esc") { key("esc") }
                     KeyButton("Tab") { key("tab") }
                 }
             }
-            MicButton(dictation)
+            MicButton(input.dictation)
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                if (agent.terminal) {
+                if (terminal) {
                     if (allArrows) KeyButton("←") { key("left") }
                     KeyButton("↑") { key("up") }
                     KeyButton("↓") { key("down") }
@@ -255,11 +232,55 @@ private fun KeyButton(label: String, onClick: () -> Unit) {
     }
 }
 
+/** The keyboard and dictation for a page of the app: the agent's or the terminal's. */
+internal class PageInput(
+    val bridge: PageBridge,
+    val dictation: Dictation,
+    private val keyboard: State<Boolean>,
+    val toggleKeyboard: () -> Unit,
+) {
+    val keyboardShown: Boolean get() = keyboard.value
+}
+
+/** Dictation types into [page]; the keyboard button opens the keyboard for the page's field in use. */
+@Composable
+internal fun rememberPageInput(viewModel: AppViewModel, page: () -> WebView?): PageInput {
+    val context = LocalContext.current
+    val currentPage = rememberUpdatedState(page)
+    val dictation = rememberDictation(
+        viewModel,
+        onStart = { currentPage.value()?.focusField() },
+        onText = { text ->
+            val open = currentPage.value()
+            if (open != null) open.insertText(text) { copyText(context, text) } else copyText(context, text)
+        },
+    )
+    val keyboard = rememberUpdatedState(WindowInsets.isImeVisible)
+    // Once the keyboard is gone, the page's text fields stop opening it by themselves again.
+    val open = page()
+    LaunchedEffect(keyboard.value, open) {
+        if (!keyboard.value) open?.evaluateJavascript(KEYBOARD_OFF, null)
+    }
+    val input = remember(dictation) {
+        PageInput(PageBridge(), dictation, keyboard) {
+            val shown = currentPage.value() ?: return@PageInput
+            if (keyboard.value) {
+                context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(shown.windowToken, 0)
+            } else {
+                shown.showKeyboard()
+            }
+        }
+    }
+    input.bridge.onKeyboard = input.toggleKeyboard
+    input.bridge.onMic = dictation::tap
+    return input
+}
+
 /**
  * What the agent's page may ask of the app: its buttons for the keyboard and the microphone, and whether
  * they found room in the page's bar. The page calls from its own thread; the answers run on the main one.
  */
-private class PageBridge {
+internal class PageBridge {
     var onKeyboard: () -> Unit = {}
     var onMic: () -> Unit = {}
     var onBar: (Boolean) -> Unit = {}
@@ -390,7 +411,7 @@ private fun Starting(agent: Agent, startedAt: () -> Long, expectedMillis: Long) 
 }
 
 @Composable
-private fun Message(title: String, content: @Composable () -> Unit) {
+internal fun Message(title: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -411,7 +432,7 @@ private fun Message(title: String, content: @Composable () -> Unit) {
  */
 @SuppressLint("SetJavaScriptEnabled") // The page is the agent's own interface, served by the app itself.
 @Composable
-private fun AgentWeb(
+internal fun AgentWeb(
     url: String,
     login: Login?,
     closeInBackground: Boolean,
