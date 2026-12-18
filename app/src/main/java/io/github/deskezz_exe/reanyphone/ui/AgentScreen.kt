@@ -30,6 +30,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -41,7 +42,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,6 +52,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -70,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -185,34 +190,58 @@ private val Agent.pageButtons: Boolean get() = this == Agent.OpenCode
  */
 @Composable
 private fun InputBar(agent: Agent, page: WebView?, keyboardShown: Boolean, dictation: Dictation, onKeyboard: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
-            .heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        fun key(name: String) = page?.evaluateJavascript("window.__terminal && window.__terminal.key('$name')", null)
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            if (keyboardShown) {
-                BarButton(R.drawable.ic_keyboard_hide, stringResource(R.string.keyboard_hide), onClick = onKeyboard)
-            } else {
-                BarButton(R.drawable.ic_keyboard, stringResource(R.string.keyboard_show), onClick = onKeyboard)
+    BoxWithConstraints(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+        // Narrow screens keep the keys used most: up and down pick in the agents' menus.
+        val allArrows = maxWidth >= TERMINAL_WIDE_WIDTH
+        val sendLabel = maxWidth >= COMPACT_WIDTH
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            fun key(name: String) = page?.evaluateJavascript("window.__terminal && window.__terminal.key('$name')", null)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                if (keyboardShown) {
+                    BarButton(R.drawable.ic_keyboard_hide, stringResource(R.string.keyboard_hide), onClick = onKeyboard)
+                } else {
+                    BarButton(R.drawable.ic_keyboard, stringResource(R.string.keyboard_show), onClick = onKeyboard)
+                }
+                if (agent.terminal) {
+                    KeyButton("Esc") { key("esc") }
+                    KeyButton("Tab") { key("tab") }
+                }
             }
-            if (agent.terminal) {
-                KeyButton("Esc") { key("esc") }
-                KeyButton("Tab") { key("tab") }
-            }
-        }
-        MicButton(dictation)
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (agent.terminal) {
-                KeyButton("←") { key("left") }
-                KeyButton("↑") { key("up") }
-                KeyButton("↓") { key("down") }
-                KeyButton("→") { key("right") }
+            MicButton(dictation)
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (agent.terminal) {
+                    if (allArrows) KeyButton("←") { key("left") }
+                    KeyButton("↑") { key("up") }
+                    KeyButton("↓") { key("down") }
+                    if (allArrows) KeyButton("→") { key("right") }
+                    Spacer(Modifier.width(4.dp))
+                    SendButton(showLabel = sendLabel) { key("enter") }
+                }
             }
         }
     }
 }
+
+/** Enter, for those who do not know that it sends what they typed to the agent. */
+@Composable
+private fun SendButton(showLabel: Boolean, onClick: () -> Unit) {
+    val label = stringResource(R.string.terminal_send)
+    Row(
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .clickable(onClickLabel = label, onClick = onClick).padding(horizontal = if (showLabel) 14.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (showLabel) Text(label, style = MaterialTheme.typography.labelLarge)
+        Icon(painterResource(R.drawable.ic_up), contentDescription = if (showLabel) null else label, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** From this width the terminal's bar has all four arrows. */
+private val TERMINAL_WIDE_WIDTH = 600.dp
 
 /** A key of the terminal, in the bar. */
 @Composable
