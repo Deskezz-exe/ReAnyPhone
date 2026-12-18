@@ -64,7 +64,7 @@ jobs:
         run: |
           apk="ReAnyPhone-${GITHUB_REF_NAME#v}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
-          prerelease=()
-          case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" "$apk" --verify-tag "${prerelease[@]}" \
+          # Every version of the app is the latest release, alpha ones too: the Linux environments are
+          # pre-releases, and the page's download link points at the latest release.
+          gh release create "$GITHUB_REF_NAME" "$apk" --verify-tag --latest \
             --title "ReAnyPhone ${GITHUB_REF_NAME#v}" --generate-notes
