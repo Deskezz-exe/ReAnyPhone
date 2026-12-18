@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Base64
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.webkit.HttpAuthHandler
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -22,12 +23,19 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -102,13 +110,13 @@ fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            MicButton(viewModel) { text ->
-                val open = page
-                if (open != null) open.insertText(text) { copyText(context, text) } else copyText(context, text)
-            }
             MemoryChip(memory, attention = false, showLabel = width >= WIDE_WIDTH) { optimizing = true }
         }
         Box(Modifier.fillMaxWidth().weight(1f)) { AgentContent(viewModel, agent, state) { page = it } }
+        InputBar(viewModel, page, onText = { text ->
+            val open = page
+            if (open != null) open.insertText(text) { copyText(context, text) } else copyText(context, text)
+        })
     }
     if (optimizing) {
         OptimizeSheet(
@@ -117,6 +125,38 @@ fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
             onRestartAgent = viewModel::restartAgent,
             onDismiss = { optimizing = false },
         )
+    }
+}
+
+/**
+ * The bar under the agent's page: dictation and the keyboard. The page's text fields do not open the
+ * keyboard by themselves, which would cover half the chat on every tap; the keyboard button opens it for
+ * the field in use, and once the keyboard is gone the fields are quiet again.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InputBar(viewModel: AppViewModel, page: WebView?, onText: (String) -> Unit) {
+    val context = LocalContext.current
+    val keyboardShown = WindowInsets.isImeVisible
+    LaunchedEffect(keyboardShown, page) {
+        if (!keyboardShown) page?.evaluateJavascript(KEYBOARD_OFF, null)
+    }
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
+            .heightIn(min = 52.dp).padding(horizontal = 8.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (keyboardShown) {
+                BarButton(R.drawable.ic_keyboard_hide, stringResource(R.string.keyboard_hide)) {
+                    page?.let { context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken, 0) }
+                }
+            } else {
+                BarButton(R.drawable.ic_keyboard, stringResource(R.string.keyboard_show)) { page?.showKeyboard() }
+            }
+        }
+        MicButton(viewModel, onStart = { page?.focusField() }, onText = onText)
+        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -292,6 +332,10 @@ private fun AgentWeb(
             return true
         }
 
+        override fun onPageFinished(view: WebView, url: String?) {
+            view.evaluateJavascript(QUIET_FIELDS, null)
+        }
+
         override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String?) {
             if (login != null && host in LOCAL_HOSTS) handler.proceed(login.user, login.password) else handler.cancel()
         }
@@ -366,8 +410,118 @@ private fun copyText(context: Context, text: String) {
     Toast.makeText(context, R.string.mic_copied, Toast.LENGTH_LONG).show()
 }
 
+/** Puts the cursor in the page's text field, so the user sees where the dictated text will go. */
+private fun WebView.focusField() {
+    requestFocus()
+    evaluateJavascript("window.__rap && window.__rap.focus()", null)
+}
+
+/** Lets the page's text fields open the keyboard again and opens it for the field in use. */
+private fun WebView.showKeyboard() {
+    requestFocus()
+    evaluateJavascript(KEYBOARD_ON) {
+        // After the page has told the keyboard that the field takes text.
+        postDelayed({ context.getSystemService(InputMethodManager::class.java).showSoftInput(this, 0) }, KEYBOARD_DELAY_MS)
+    }
+}
+
+/**
+ * Keeps the page's text fields from opening the keyboard by themselves (`inputmode="none"`), also for
+ * fields the page adds later, and remembers the field last in use. Run once per page.
+ */
+private const val QUIET_FIELDS = """
+(function () {
+  if (window.__rap) return 'ok';
+  var rap = window.__rap = { keyboard: false, last: null };
+  var FIELDS = 'textarea, input, [contenteditable]';
+  var editable = function (el) {
+    return !!el && el.nodeType === 1 && (el.isContentEditable || el.tagName === 'TEXTAREA' ||
+      (el.tagName === 'INPUT' && /^(text|search)?${'$'}/i.test(el.getAttribute('type') || '')));
+  };
+  var visible = function (el) {
+    return !!el && el.isConnected && !el.disabled && !el.readOnly && el.getClientRects().length > 0;
+  };
+  var quiet = function (el) {
+    if (!editable(el)) return;
+    var mode = el.getAttribute('inputmode');
+    if (rap.keyboard) {
+      if (mode === 'none' && el.hasAttribute('data-rap-im')) {
+        var was = el.getAttribute('data-rap-im');
+        el.removeAttribute('data-rap-im');
+        if (was) el.setAttribute('inputmode', was); else el.removeAttribute('inputmode');
+      }
+    } else if (mode !== 'none') {
+      el.setAttribute('data-rap-im', mode || '');
+      el.setAttribute('inputmode', 'none');
+    }
+  };
+  var all = function () { document.querySelectorAll(FIELDS).forEach(quiet); };
+  new MutationObserver(function (records) {
+    records.forEach(function (r) {
+      if (r.type === 'attributes') { quiet(r.target); return; }
+      r.addedNodes.forEach(function (n) {
+        if (n.nodeType !== 1) return;
+        quiet(n);
+        n.querySelectorAll(FIELDS).forEach(quiet);
+      });
+    });
+  }).observe(document.documentElement, {
+    subtree: true, childList: true, attributes: true, attributeFilter: ['inputmode', 'contenteditable', 'type']
+  });
+  document.addEventListener('focusin', function (e) { if (editable(e.target)) rap.last = e.target; }, true);
+  rap.field = function () {
+    var el = document.activeElement;
+    if (editable(el) && visible(el)) return el;
+    if (editable(rap.last) && visible(rap.last)) return rap.last;
+    var list = document.querySelectorAll(FIELDS);
+    for (var i = 0; i < list.length; i++) if (editable(list[i]) && visible(list[i])) return list[i];
+    return null;
+  };
+  rap.focus = function () {
+    var el = rap.field();
+    if (!el) return 'none';
+    if (document.activeElement === el) return 'ok';
+    var before = rap.last === el;
+    el.focus();
+    if (!before) {
+      // A field met for the first time gets the cursor at the end of what is already there.
+      if (el.isContentEditable) {
+        var s = window.getSelection();
+        s.selectAllChildren(el);
+        s.collapseToEnd();
+      } else if (el.value != null) {
+        el.selectionStart = el.selectionEnd = el.value.length;
+      }
+    }
+    el.scrollIntoView({ block: 'nearest' });
+    return 'ok';
+  };
+  rap.setKeyboard = function (on) { rap.keyboard = on; all(); };
+  all();
+  return 'ok';
+})()
+"""
+
+private const val KEYBOARD_ON = """
+(function () {
+  var rap = window.__rap;
+  if (!rap) return 'none';
+  var el = rap.field();
+  rap.setKeyboard(true);
+  if (!el) return 'none';
+  // Focused anew, so the page tells the keyboard that the field now takes text.
+  if (document.activeElement === el) el.blur();
+  rap.focus();
+  return 'ok';
+})()
+"""
+
+private const val KEYBOARD_OFF = "window.__rap && window.__rap.setKeyboard(false)"
+private const val KEYBOARD_DELAY_MS = 80L
+
 private const val INSERT_TEXT = """
 (function (text) {
+  if (window.__rap) window.__rap.focus();
   var field = document.activeElement;
   var usable = function (el) {
     return el && (el.isContentEditable || el.tagName === 'TEXTAREA' ||

@@ -148,6 +148,8 @@
     <string name="home_voice_hint">The microphone on the agent\'s page uses the chosen model. GigaAM is faster and puts in punctuation.</string>
     <string name="jobs_channel">Downloads and updates</string>
     <string name="ok">OK</string>
+    <string name="keyboard_show">Show the keyboard</string>
+    <string name="keyboard_hide">Hide the keyboard</string>
     <string name="mic_start">Dictate</string>
     <string name="mic_stop">Stop and insert the text</string>
     <string name="mic_copied">The text is copied: paste it into the chat.</string>

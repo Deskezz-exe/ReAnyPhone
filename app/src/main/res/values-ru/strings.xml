@@ -146,6 +146,8 @@
     <string name="home_voice_hint">Микрофон на странице агента использует выбранную модель. GigaAM быстрее и сам ставит знаки препинания.</string>
     <string name="jobs_channel">Загрузки и обновления</string>
     <string name="ok">OK</string>
+    <string name="keyboard_show">Показать клавиатуру</string>
+    <string name="keyboard_hide">Скрыть клавиатуру</string>
     <string name="mic_start">Диктовать</string>
     <string name="mic_stop">Остановить и вставить текст</string>
     <string name="mic_copied">Текст скопирован: вставьте его в чат.</string>

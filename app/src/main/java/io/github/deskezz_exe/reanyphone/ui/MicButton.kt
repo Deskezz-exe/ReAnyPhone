@@ -52,9 +52,10 @@ import kotlinx.coroutines.launch
 /**
  * Dictation for the agent's chat: the first tap starts recording, the second stops it, and the text goes
  * to [onText]. The speech server starts while the user speaks, so the text comes soon after the second tap.
+ * [onStart] runs as the recording begins, for the page to show where the text will go.
  */
 @Composable
-fun MicButton(viewModel: AppViewModel, onText: (String) -> Unit) {
+fun MicButton(viewModel: AppViewModel, onStart: () -> Unit = {}, onText: (String) -> Unit) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -76,6 +77,7 @@ fun MicButton(viewModel: AppViewModel, onText: (String) -> Unit) {
             model = chosen
             seconds = 0
             viewModel.speechServer.warmUp(chosen)
+            onStart()
         } catch (e: Exception) {
             error = e.message ?: e.toString()
         }
