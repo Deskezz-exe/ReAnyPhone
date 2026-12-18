@@ -111,6 +111,12 @@
     <string name="back">Back</string>
     <string name="home_agents">Agents</string>
     <string name="home_install">Install</string>
+    <string name="home_remove">Remove</string>
+    <string name="home_remove_title">Remove %1$s?</string>
+    <string name="home_remove_text">The agent goes away with its sign-in, settings, chats and cache. Your files in the workspace stay. You can install it again at any time.</string>
+    <string name="home_remove_running">The agent is running: it stops first.</string>
+    <string name="home_removing">Removing %1$s…</string>
+    <string name="home_remove_failed">Could not remove %1$s.</string>
     <string name="home_status_not_installed">Not installed</string>
     <string name="home_status_stopped">Stopped</string>
     <string name="home_status_starting">Starting…</string>

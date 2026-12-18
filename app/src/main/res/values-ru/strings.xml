@@ -109,6 +109,12 @@
     <string name="back">Назад</string>
     <string name="home_agents">Агенты</string>
     <string name="home_install">Установить</string>
+    <string name="home_remove">Удалить</string>
+    <string name="home_remove_title">Удалить %1$s?</string>
+    <string name="home_remove_text">Удалятся агент, вход в аккаунт, настройки, чаты и кэш. Ваши файлы в рабочей папке останутся. Установить снова можно в любой момент.</string>
+    <string name="home_remove_running">Агент сейчас работает: сначала он остановится.</string>
+    <string name="home_removing">Удаляю %1$s…</string>
+    <string name="home_remove_failed">Не удалось удалить %1$s.</string>
     <string name="home_status_not_installed">Не установлен</string>
     <string name="home_status_stopped">Остановлен</string>
     <string name="home_status_starting">Запускается…</string>

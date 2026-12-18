@@ -91,6 +91,25 @@ enum class Agent(
     ),
     ;
 
+    /** Where in the home folder the agent keeps its sign-in, settings, chats and cache. */
+    val dataPaths: List<String>
+        get() = when (this) {
+            OpenCode -> listOf(".config/opencode", ".local/share/opencode", ".local/state/opencode", ".cache/opencode")
+            DeepSeek -> listOf(".dsh")
+            ClaudeCode -> listOf(".claude", ".claude.json", ".claude.json.backup*")
+            Codex -> listOf(".codex")
+        }
+
+    /**
+     * Removes the agent and everything it keeps, whether it came as a part of the environment or from npm.
+     * The workspace stays: the user's files there belong to no agent.
+     */
+    fun removeScript(): String = """
+        rm -rf $optDir $optDir.new $optDir.prev $optDir.swap
+        rm -f /usr/local/bin/$command
+        cd /root && rm -rf ${dataPaths.joinToString(" ")}
+    """.trimIndent()
+
     /** The command that starts the agent's own program, as the link in `/usr/local/bin` names it. */
     val command: String get() = versionCommand.substringBefore(' ')
 

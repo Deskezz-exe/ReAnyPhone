@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,6 +84,8 @@ fun HomeScreen(viewModel: AppViewModel) {
     var optimizing by remember { mutableStateOf(false) }
     var switching by remember { mutableStateOf<Agent?>(null) }
     var installing by remember { mutableStateOf<Agent?>(null) }
+    var removing by remember { mutableStateOf<Agent?>(null) }
+    val beingRemoved by viewModel.removingAgents.collectAsState()
     var showingModel by remember { mutableStateOf<SpeechModel?>(null) }
     BackHandler { activity?.moveTaskToBack(true) }
     LaunchedEffect(Unit) {
@@ -139,17 +142,27 @@ fun HomeScreen(viewModel: AppViewModel) {
                     item(key = agent.id) {
                         val isInstalled = agent in installed
                         val status = statusOf(agent, running, state, isInstalled)
+                        val busy = agent in beingRemoved
                         HomeIcon(
                             label = agent.title,
-                            state = stringResource(status.text),
+                            state = if (busy) stringResource(R.string.home_removing, agent.title) else stringResource(status.text),
                             badge = when (status) {
                                 Status.NotInstalled -> Badge.Download
                                 Status.Running, Status.Starting -> Badge.Running
                                 Status.Failed -> Badge.Error
                                 Status.Stopped -> null
                             },
-                            dimmed = !isInstalled,
-                            onClick = { if (isInstalled) open(agent) else installing = agent },
+                            dimmed = !isInstalled || busy,
+                            busy = busy,
+                            onClick = {
+                                when {
+                                    busy -> Unit
+                                    isInstalled -> open(agent)
+                                    else -> installing = agent
+                                }
+                            },
+                            // As on a phone: touch and hold to remove.
+                            onLongClick = if (isInstalled && !busy) ({ removing = agent }) else null,
                         ) { Image(painterResource(agent.icon), contentDescription = null, Modifier.fillMaxSize()) }
                     }
                 }
@@ -218,6 +231,12 @@ fun HomeScreen(viewModel: AppViewModel) {
         )
     }
     installing?.let { agent -> InstallAgentDialog(viewModel, agent) { installing = null } }
+    removing?.let { agent ->
+        RemoveAgentDialog(agent, isRunning = running == agent && state !is AgentState.Failed, onRemove = {
+            removing = null
+            viewModel.removeAgent(agent)
+        }) { removing = null }
+    }
     showingModel?.let { model ->
         ModelDialog(
             viewModel = viewModel,
@@ -240,11 +259,13 @@ private fun HomeIcon(
     badge: Badge? = null,
     dimmed: Boolean = false,
     progress: Float? = null,
+    busy: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     icon: @Composable () -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).combinedClickable(onLongClick = onLongClick, onClick = onClick)
             .semantics(mergeDescendants = true) { if (state != null) stateDescription = state }
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -252,6 +273,9 @@ private fun HomeIcon(
     ) {
         Box(Modifier.size(ICON_SIZE)) {
             Box(Modifier.fillMaxSize().clip(ICON_SHAPE).alpha(if (dimmed) 0.45f else 1f)) { icon() }
+            if (busy) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center).size(34.dp), strokeWidth = 3.5.dp)
+            }
             progress?.let {
                 CircularProgressIndicator(
                     progress = { it },
@@ -433,6 +457,28 @@ private fun InstallAgentDialog(viewModel: AppViewModel, agent: Agent, onDismiss:
                     onDismiss()
                     viewModel.installAgent(agent)
                 }) { Text(stringResource(R.string.home_install)) }
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.phone_files_cancel)) } },
+    )
+}
+
+/** Asks before [agent] goes away with everything it keeps. */
+@Composable
+private fun RemoveAgentDialog(agent: Agent, isRunning: Boolean, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { AgentIcon(agent, 56.dp, Modifier.clip(ICON_SHAPE)) },
+        title = { Text(stringResource(R.string.home_remove_title, agent.title), textAlign = TextAlign.Center) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.home_remove_text))
+                if (isRunning) Text(stringResource(R.string.home_remove_running), style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onRemove) {
+                Text(stringResource(R.string.home_remove), color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.phone_files_cancel)) } },

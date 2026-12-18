@@ -1,5 +1,12 @@
 package io.github.deskezz_exe.reanyphone.ui
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
+import io.github.deskezz_exe.reanyphone.agent.AgentState
+import io.github.deskezz_exe.reanyphone.R
+import android.widget.Toast
+import android.util.Log
 import android.app.Application
 import android.content.Intent
 import android.os.Build
@@ -57,20 +64,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Where the user went once something is installed. */
     private val page = MutableStateFlow<Screen>(Screen.Home)
 
-    /** Agents ready to start; read again whenever an installation ends. */
-    val installedAgents: StateFlow<Set<Agent>> = installer.state
+    /** Agents ready to start; read again whenever an installation ends or an agent is removed. */
+    val installedAgents: StateFlow<Set<Agent>> = combine(installer.state, installer.changes) { _, _ -> Unit }
         .map { installer.installedAgents() }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    val screen: StateFlow<Screen> = combine(installer.state, requested, page) { state, requested, page ->
+    val screen: StateFlow<Screen> = combine(installer.state, requested, page, installer.changes) { state, requested, page, _ ->
         when {
             state is InstallState.Running || state is InstallState.Failed -> Screen.Install
             requested && state is InstallState.Idle -> Screen.Install
             else -> {
                 val agents = installer.installedAgents()
                 when {
-                    agents.isEmpty() -> Screen.Setup
+                    // With every agent removed, the home screen stays, with their icons to install again.
+                    agents.isEmpty() && !installer.hasSystem() -> Screen.Setup
                     page is Screen.AgentPage && page.agent !in agents -> Screen.Home
                     else -> page
                 }
@@ -117,6 +125,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun stopAgent() = AgentService.stop(app)
+
+    val removingAgents: StateFlow<Set<Agent>> = installer.removing
+
+    /** Stops [agent] if it runs and removes it with its sign-in, settings and chats. */
+    fun removeAgent(agent: Agent) {
+        app.jobs.launch("agent-remove:${agent.id}", app.getString(R.string.home_removing, agent.title)) {
+            try {
+                if (agentServer.agent.value == agent && agentServer.state.value !is AgentState.Failed) {
+                    AgentService.stop(app)
+                    withTimeoutOrNull(STOP_TIMEOUT_MS) { agentServer.agent.first { it != agent } }
+                }
+                installer.remove(agent)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("AppViewModel", "Could not remove ${agent.id}", e)
+                Toast.makeText(app, app.getString(R.string.home_remove_failed, agent.title), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     /**
      * Starts the last agent when the app opens, once per run of the app: it takes half a minute, which
@@ -274,3 +302,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         const val MEMORY_POLL_MS = 3_000L
     }
 }
+
+/** How long a removal waits for the agent to stop. */
+private const val STOP_TIMEOUT_MS = 15_000L

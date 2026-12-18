@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -42,6 +43,45 @@ class Installer(
     val isRunning: Boolean get() = running.isLocked
 
     fun plan(selection: Selection) = InstallPlan(manifest, selection, paths, GuestSetup.installed(paths))
+
+    private val _changes = MutableStateFlow(0)
+
+    /** Counts changes to what is installed that happen without an installation, such as a removed agent. */
+    val changes: StateFlow<Int> = _changes.asStateFlow()
+
+    private val _removing = MutableStateFlow<Set<Agent>>(emptySet())
+
+    /** Agents being removed now. */
+    val removing: StateFlow<Set<Agent>> = _removing.asStateFlow()
+
+    /** Whether a system of this version is there, with or without agents. */
+    fun hasSystem(): Boolean {
+        val installed = GuestSetup.installed(paths) ?: return false
+        return installed.version == manifest.version && EnvironmentManifest.BASE in installed.parts
+    }
+
+    /** Removes [agent] with its sign-in, settings and chats. It must not be running. */
+    suspend fun remove(agent: Agent) {
+        _removing.update { it + agent }
+        try {
+            running.withLock {
+                withContext(Dispatchers.IO) {
+                    val output = ArrayDeque<String>()
+                    val code = linux.run(agent.removeScript()) {
+                        if (output.size == MAX_OUTPUT_LINES) output.removeFirst()
+                        output.addLast(it)
+                    }
+                    if (code != 0) throw IOException("exit code $code\n${output.joinToString("\n")}")
+                    GuestSetup.installed(paths)?.let {
+                        GuestSetup.writeInstalled(paths.rootfs, it.copy(parts = it.parts - agent.part))
+                    }
+                }
+            }
+        } finally {
+            _removing.update { it - agent }
+            _changes.update { it + 1 }
+        }
+    }
 
     /** Agents ready to start: unpacked into a system of this version. */
     fun installedAgents(): Set<Agent> {
