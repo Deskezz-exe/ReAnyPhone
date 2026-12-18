@@ -11,6 +11,7 @@ Linux внутри приложения, без root: агент монтиру�
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![arm64](https://img.shields.io/badge/CPU-arm64-555)
 [![Лицензия: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Instagram @deskezz.exe](https://img.shields.io/badge/Instagram-@deskezz.exe-E4405F?logo=instagram&logoColor=white)](https://www.instagram.com/deskezz.exe/)
 
 [English](README.md) · **Русский**
 
@@ -106,6 +107,10 @@ ReAnyPhone — Android-приложение, которое разворачив
 - Kotlin и Jetpack Compose — само приложение
 
 Агенты, их названия и логотипы принадлежат их владельцам. ReAnyPhone не связан с OpenCode, DeepSeek, Anthropic или OpenAI.
+
+## Автор
+
+Делает **Deskezz**. Новости, демо и то, что агенты делают на телефоне: [Instagram @deskezz.exe](https://www.instagram.com/deskezz.exe/).
 
 ## Лицензия
 

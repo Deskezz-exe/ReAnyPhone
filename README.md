@@ -11,6 +11,7 @@ Linux inside an app, no root: the agent edits video, makes pictures, writes code
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
 ![arm64](https://img.shields.io/badge/CPU-arm64-555)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Instagram @deskezz.exe](https://img.shields.io/badge/Instagram-@deskezz.exe-E4405F?logo=instagram&logoColor=white)](https://www.instagram.com/deskezz.exe/)
 
 **English** · [Русский](README.ru.md)
 
@@ -106,6 +107,10 @@ Open an [issue](https://github.com/Deskezz-exe/ReAnyPhone/issues) and say what y
 - Kotlin and Jetpack Compose for the app
 
 The agents, their names and logos belong to their owners. ReAnyPhone is not affiliated with OpenCode, DeepSeek, Anthropic or OpenAI.
+
+## Author
+
+Made by **Deskezz**. News, demos and what the agents make on a phone: [Instagram @deskezz.exe](https://www.instagram.com/deskezz.exe/).
 
 ## License
 
