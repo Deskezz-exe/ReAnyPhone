@@ -1,43 +1,112 @@
+<div align="center">
+
+<img src="docs/images/logo.png" width="120" alt="ReAnyPhone logo">
+
 # ReAnyPhone
 
-**English** · [Русский](#русский)
+**AI agents that live on your Android phone.**<br>
+Linux inside an app, no root: the agent edits video, makes pictures, writes code and text, and builds websites right on the device.
 
-Run an AI agent right on your Android phone. It can do anything your phone can handle.
+[![Latest release](https://img.shields.io/github/v/release/Deskezz-exe/ReAnyPhone?include_prereleases&label=download&color=F5741C)](https://github.com/Deskezz-exe/ReAnyPhone/releases/latest)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)
+![arm64](https://img.shields.io/badge/CPU-arm64-555)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-> **Status: early development.** There is nothing to install yet. A detailed README with screenshots, installation steps and a feature list is coming soon.
+**English** · [Русский](README.ru.md)
+
+<img src="docs/images/home.png" width="860" alt="ReAnyPhone home screen with agents, speech models and tools">
+
+</div>
 
 ## What it is
 
-ReAnyPhone is an Android app (arm64) that sets up a small Linux system (Debian, via proot) inside itself, with no root required, and runs an AI agent on top of it. On first launch you pick the agent:
+ReAnyPhone is an Android app that sets up a small Debian system inside itself (through proot, no root needed) and runs a coding agent in it. The agent has a real Linux shell with Node.js, Python, ffmpeg and ImageMagick, so it can do whatever the phone's hardware can: cut a video, convert pictures, write and run code, make a website and show it in the browser.
 
-- **OpenCode**
-- **DeepSeek harness**
+Everything runs on the phone. The agent talks to its AI model over the internet, but your files, the tools and the work itself stay on the device.
 
-The agent works with your files right on the phone and can do whatever the hardware allows: edit videos, make images, write code, work with texts and more. A speech recognition model (Whisper) is downloaded together with the other packages during setup.
+## What it can do
+
+| Feature | What you get |
+|---|---|
+| **Four agents** | [OpenCode](https://opencode.ai), DeepSeek Harness, [Claude Code](https://www.anthropic.com/claude-code) and [Codex](https://openai.com/codex). Install the ones you want and remove them with a long press. Each one is updated to its latest version. |
+| **Voice input** | Tap the microphone and speak. Speech is recognised on the phone, without the internet: **GigaAM** for Russian and English, **Whisper** for other languages. |
+| **Your phone's files** | One switch lets the agent see Download, DCIM, Movies and the other shared folders. Turn it off and the agent only sees its own workspace. |
+| **Linux terminal** | A full terminal with Esc, Tab, arrows and the microphone in its bar. Install anything with `apt`, `npm` or `pip`. |
+| **Programs get icons** | A program you install from the terminal shows up on the home screen by itself. Tap it to run it, hold it to hide it. |
+| **Works in the background** | The agent keeps working while you use other apps or the screen is off. Settings show what Android needs to allow for that. |
+| **Files** | A simple file manager for the agent's workspace: add files from the phone, save results back, share, rename, delete. |
+| **Memory and cleanup** | A meter shows how much memory is in use, and **Optimize** lists what runs inside so you can stop a command that hangs. Cleanup removes only caches that programs download again when needed. |
+| **Updates** | The app finds new versions on GitHub and installs them for you. |
+| **English and Russian** | Follows the phone's language, or pick one in Settings. |
+
+<div align="center">
+
+<img src="docs/images/opencode.png" width="860" alt="OpenCode open in ReAnyPhone with the phone files switch at the top">
+
+*OpenCode with the phone files switch at the top and the microphone at the bottom.*
+
+<img src="docs/images/mic.gif" width="860" alt="Speaking into the microphone puts the text into the agent's input field">
+
+*Tap the microphone, speak, and the words land in the input field. Recognised on the phone by GigaAM.*
+
+<img src="docs/images/terminal.gif" width="860" alt="Installing http-server in the terminal makes its icon appear on the home screen">
+
+*`npm i -g http-server` in the terminal, and the program gets its own icon.*
+
+</div>
+
+## Quick start
+
+1. Download `ReAnyPhone-*.apk` from the [latest release](https://github.com/Deskezz-exe/ReAnyPhone/releases/latest).
+2. Open it. Android will ask you to allow installing apps from your browser or file manager: allow it.
+3. Start ReAnyPhone and tap **Install**. It downloads about 850 MB: Linux, OpenCode and the GigaAM speech model. Wi‑Fi is a good idea.
+4. When the home screen opens, tap **OpenCode**. It can start right away with its free models, or connect your own provider.
+5. Want another agent? Tap its icon on the home screen and it installs. Claude Code and Codex sign in through your browser.
+
+Tip: in **Settings → Working in the background**, allow ReAnyPhone to run without battery restrictions, so Android does not stop a long task.
+
+## Requirements
+
+- Android 8.0 or newer.
+- A 64-bit ARM processor (arm64-v8a). Almost every phone from recent years has one.
+- About 3 GB of free space to start; more for your projects and extra agents.
+- The more RAM, the better. The memory meter shows how much is free.
+
+## Tested on
+
+| Device | Chip | Android |
+|---|---|---|
+| Xiaomi Mi Pad 6 | Snapdragon 870 | 14 |
+
+Ran it on another device? Open an issue with the model and how it went, and it goes on this list.
+
+## FAQ
+
+**Does it need root?**<br>
+No. Linux runs inside the app through proot.
+
+**Is it free?**<br>
+The app is free and open source. The agents use AI models: some are free, others need an account or an API key with the provider.
+
+**Where are my files?**<br>
+The agent works in `/root/workspace`, which you can browse in **Files**. With the phone files switch on, the phone's shared storage is at `/sdcard`.
+
+**Why not in Google Play?**<br>
+The app is distributed through GitHub releases and updates itself from there.
+
+**Something broke. What now?**<br>
+Open an [issue](https://github.com/Deskezz-exe/ReAnyPhone/issues) and say what you did and what you saw.
+
+## Under the hood
+
+- [proot](https://proot-me.github.io/) and [Debian](https://www.debian.org/) for Linux
+- [Node.js](https://nodejs.org/), [Bun](https://bun.sh/), [pnpm](https://pnpm.io/), Python, ffmpeg, ImageMagick
+- [xterm.js](https://xtermjs.org/) for the terminal
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with [GigaAM](https://github.com/salute-developers/GigaAM), and [whisper.cpp](https://github.com/ggml-org/whisper.cpp) for speech
+- Kotlin and Jetpack Compose for the app
+
+The agents, their names and logos belong to their owners. ReAnyPhone is not affiliated with OpenCode, DeepSeek, Anthropic or OpenAI.
 
 ## License
-
-[MIT](LICENSE)
-
----
-
-## Русский
-
-[English](#reanyphone) · **Русский**
-
-AI-агент прямо на вашем Android-телефоне. Он может всё, что потянет ваш телефон.
-
-> **Статус: ранняя разработка.** Устанавливать пока нечего. Скоро появится подробный README со скриншотами, инструкцией по установке и списком возможностей.
-
-## Что это
-
-ReAnyPhone — Android-приложение (arm64), которое разворачивает внутри себя небольшую Linux-систему (Debian через proot, root не нужен) и запускает в ней AI-агента. При первом запуске вы выбираете агента:
-
-- **OpenCode**
-- **DeepSeek harness**
-
-Агент работает с вашими файлами прямо на телефоне и делает всё, что позволяет железо: монтирует видео, создаёт картинки, пишет код, работает с текстами и многое другое. Модель распознавания речи (Whisper) скачивается вместе с остальными пакетами при установке.
-
-## Лицензия
 
 [MIT](LICENSE)
