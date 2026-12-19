@@ -96,7 +96,7 @@
 
   // Keys a phone keyboard lacks, for the app's bar under the page.
   var KEYS = {
-    esc: '\x1b', tab: '\t', enter: '\r',
+    esc: '\x1b', tab: '\t', enter: '\r', backspace: '\x7f', 'ctrl-t': '\x14',
     up: 'A', down: 'B', right: 'C', left: 'D',
   };
   window.__terminal = {
@@ -107,6 +107,10 @@
         key = (term.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[') + key;
       }
       send('i' + key);
+    },
+    // Text as if typed key by key: the agent's own menus open and filter as it comes.
+    type: function (text) {
+      if (text) send('i' + text);
     },
     // Text as if pasted: a program that asks for pasted text gets it in one piece, line breaks and all.
     paste: function (text) {

@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
@@ -42,12 +44,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,12 +63,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -110,6 +119,10 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
     val attachments = remember { mutableStateListOf<Attachment>() }
     var sideTab by remember { mutableStateOf(SideTab.Chats) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
+    // While the text starts with "/", it is typed into the agent's own line too, where its command list opens.
+    var slash by remember(agent) { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf<Confirm?>(null) }
+    val focus = remember { FocusRequester() }
 
     // The agent counts as at work from a message until its terminal has been quiet for a moment.
     var working by remember { mutableStateOf(false) }
@@ -136,6 +149,32 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
     fun js(script: String) = page?.evaluateJavascript(script, null)
     fun key(name: String) = js("window.__terminal && window.__terminal.key('$name')")
     fun submit(message: String) = js("window.__terminal && window.__terminal.submit(${JSONObject.quote(message)})")
+    fun type(keys: String) = js("window.__terminal && window.__terminal.type(${JSONObject.quote(keys)})")
+
+    /** Puts [new] in the text box; in a command, the agent's line follows each change. */
+    fun edit(new: String) {
+        val old = text
+        if (!slash && old.isEmpty() && new.startsWith("/") && page != null) slash = true
+        if (slash) {
+            val kept = if (new.startsWith("/")) old.commonPrefixWith(new).length else 0
+            type(BACKSPACE.repeat(old.length - kept) + if (new.startsWith("/")) new.substring(kept) else "")
+            if (!new.startsWith("/")) slash = false
+        }
+        text = new
+    }
+
+    /** Runs [action], first asking when it stops another agent, or interrupts this one at work. */
+    fun guarded(target: Agent, restarts: Boolean, action: () -> Unit) {
+        val now = viewModel.agentServer.agent.value
+        confirm = when {
+            now != null && now != target -> Confirm(R.string.home_switch_title, R.string.home_switch_text, R.string.home_switch, target.title, now.title, action)
+            restarts && working -> Confirm(R.string.shell_interrupt_title, R.string.shell_interrupt_text, R.string.shell_interrupt, target.title, target.title, action)
+            else -> {
+                action()
+                null
+            }
+        }
+    }
 
     /** Types one of the agent's commands, which opens its own menu. */
     fun command(name: String?) {
@@ -146,6 +185,13 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
     fun send() {
         // Until the agent's terminal is open, the text stays in the box.
         if (page == null) return
+        if (slash) {
+            // The command is in the agent's line already: Enter runs it.
+            key("enter")
+            slash = false
+            text = ""
+            return
+        }
         val message = listOf(text.trim(), attachments.joinToString("\n") { it.path }).filter { it.isNotEmpty() }.joinToString("\n\n")
         if (message.isEmpty()) {
             // An empty message is the Enter key: it confirms what is picked in the agent's menu.
@@ -158,6 +204,26 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
         attachments.clear()
         sentAt = SystemClock.elapsedRealtime()
         working = true
+    }
+
+    // A command half typed stays in the agent's line when the screen goes: it is cleared on the way out.
+    val typed by rememberUpdatedState(if (slash) text.length else 0)
+    val terminal by rememberUpdatedState(page)
+    DisposableEffect(agent) {
+        onDispose {
+            if (typed > 0) terminal?.evaluateJavascript("window.__terminal && window.__terminal.type(${JSONObject.quote(BACKSPACE.repeat(typed))})", null)
+        }
+    }
+
+    fun escape() {
+        if (slash) {
+            // Clearing the agent's line closes its command list.
+            type(BACKSPACE.repeat(text.length))
+            slash = false
+            text = ""
+            return
+        }
+        key("esc")
     }
 
     fun stop() {
@@ -218,12 +284,13 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
                     command(name)
                     scope.launch { drawer.close() }
                 },
+                onApply = { guarded(agent, restarts = true) { viewModel.restartShell() } },
                 onNewChat = { cwd ->
-                    if (!viewModel.newChat(agent, cwd)) command(commands.newChat)
+                    guarded(agent, restarts = true) { if (!viewModel.newChat(agent, cwd)) command(commands.newChat) }
                     scope.launch { drawer.close() }
                 },
                 onChat = { chat ->
-                    viewModel.openChat(chat)
+                    guarded(chat.agent, viewModel.restartsFor(chat.agent, chat = chat)) { viewModel.openChat(chat) }
                     scope.launch { drawer.close() }
                 },
             )
@@ -247,7 +314,15 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
                         if (wide) sideTab = SideTab.Plugins else openSide(SideTab.Plugins)
                     },
                     onCommand = ::command,
-                    onNewChat = { if (!viewModel.newChat(agent, folder)) command(commands.newChat) },
+                    onNewChat = { guarded(agent, restarts = true) { if (!viewModel.newChat(agent, folder)) command(commands.newChat) } },
+                    onSwitch = { other -> guarded(other, restarts = true) { viewModel.newChat(other, folder) } },
+                    onEffort = { level ->
+                        when (agent) {
+                            Agent.ClaudeCode -> command("/effort $level")
+                            Agent.Codex -> guarded(agent, restarts = true) { viewModel.setCodexEffort(level) }
+                            else -> key("ctrl-t")
+                        }
+                    },
                 )
                 Box(Modifier.fillMaxWidth().weight(1f)) {
                     AgentContent(viewModel, agent, state, bridge) { page = it }
@@ -255,12 +330,22 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
                 if (attachments.isNotEmpty()) {
                     AttachmentRow(attachments.toList()) { attachments.remove(it) }
                 }
-                KeysRow(onEsc = { key("esc") }, onUp = { key("up") }, onDown = { key("down") }, onPaste = ::paste)
+                KeysRow(
+                    onEsc = ::escape,
+                    onSlash = {
+                        edit(text + "/")
+                        focus.requestFocus()
+                    },
+                    onUp = { key("up") },
+                    onDown = { key("down") },
+                    onPaste = ::paste,
+                )
                 Composer(
                     text = text,
-                    onText = { text = it },
+                    onText = ::edit,
+                    focus = focus,
                     dictation = dictation,
-                    canStop = working && text.isBlank() && attachments.isEmpty(),
+                    canStop = working && !slash && text.isBlank() && attachments.isEmpty(),
                     onSend = ::send,
                     onStop = ::stop,
                 )
@@ -288,7 +373,31 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
             ) { main() }
         }
     }
+    confirm?.let { asked ->
+        AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text(stringResource(asked.title, asked.name)) },
+            text = { Text(stringResource(asked.text, asked.other)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = null
+                    asked.action()
+                }) { Text(stringResource(asked.button)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.shell_cancel)) } },
+        )
+    }
 }
+
+/** A question before an action that stops or interrupts an agent. */
+private class Confirm(
+    @StringRes val title: Int,
+    @StringRes val text: Int,
+    @StringRes val button: Int,
+    val name: String,
+    val other: String,
+    val action: () -> Unit,
+)
 
 /** The bar at the top: the way to the sidebar, the agent and its folder, and its everyday commands. */
 @Composable
@@ -306,6 +415,8 @@ private fun ShellBar(
     onPlugins: () -> Unit,
     onCommand: (String?) -> Unit,
     onNewChat: () -> Unit,
+    onSwitch: (Agent) -> Unit,
+    onEffort: (String) -> Unit,
 ) {
     val installed by viewModel.installedAgents.collectAsState()
     val running by viewModel.agentServer.agent.collectAsState()
@@ -360,7 +471,7 @@ private fun ShellBar(
                         },
                         onClick = {
                             picking = false
-                            if (other != agent) viewModel.newChat(other, folder)
+                            if (other != agent) onSwitch(other)
                         },
                     )
                 }
@@ -370,6 +481,7 @@ private fun ShellBar(
         if (commands.model != null) {
             BarChip(R.drawable.ic_model, stringResource(R.string.shell_model), showLabel = roomy, onClick = onModel)
         }
+        if (agent != Agent.DeepSeek) EffortChip(viewModel, agent, showLabel = roomy, onEffort = onEffort)
         BarChip(R.drawable.ic_attach, stringResource(R.string.shell_files), showLabel = wide, onClick = onFiles)
         BarChip(R.drawable.ic_plug, stringResource(R.string.shell_connectors), showLabel = wide, onClick = onConnectors)
         Box {
@@ -390,6 +502,56 @@ private fun ShellBar(
                 HorizontalDivider()
                 item(R.string.shell_without) { viewModel.openAgentPage(agent) }
                 item(R.string.back) { viewModel.showHome() }
+            }
+        }
+    }
+}
+
+/**
+ * The agent's effort: its levels in a list, the one in use marked. Claude Code takes a level at once, Codex
+ * when it starts again on the same chat, and OpenCode steps through the variants of its model.
+ */
+@Composable
+private fun EffortChip(viewModel: AppViewModel, agent: Agent, showLabel: Boolean, onEffort: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var effort by remember(agent) { mutableStateOf<Pair<String?, List<String>>>(null to emptyList()) }
+    LaunchedEffect(agent, open) { effort = viewModel.effort(agent) }
+    val (current, levels) = effort
+    val name = stringResource(R.string.shell_effort)
+    Box {
+        BarChip(R.drawable.ic_effort, current?.let { stringResource(R.string.shell_effort_level, it) } ?: name, showLabel = showLabel) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            levels.forEach { level ->
+                DropdownMenuItem(
+                    text = { Text(level, fontWeight = if (level == current) FontWeight.SemiBold else FontWeight.Normal) },
+                    trailingIcon = if (level == current) {
+                        { Icon(painterResource(R.drawable.ic_check), contentDescription = null, Modifier.size(18.dp)) }
+                    } else null,
+                    onClick = {
+                        open = false
+                        if (agent == Agent.ClaudeCode) effort = level to levels
+                        onEffort(level)
+                    },
+                )
+            }
+            if (agent == Agent.OpenCode) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.shell_effort_next)) }, onClick = {
+                    open = false
+                    onEffort("")
+                })
+            }
+            val note = when (agent) {
+                Agent.Codex -> R.string.shell_effort_restart
+                Agent.OpenCode -> R.string.shell_effort_opencode
+                else -> null
+            }
+            if (note != null) {
+                Text(
+                    stringResource(note),
+                    Modifier.widthIn(max = 260.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -447,7 +609,7 @@ private fun AttachmentRow(files: List<Attachment>, onRemove: (Attachment) -> Uni
 
 /** The keys the agents' menus need: Esc to step back or interrupt, up and down to pick, and paste. */
 @Composable
-private fun KeysRow(onEsc: () -> Unit, onUp: () -> Unit, onDown: () -> Unit, onPaste: () -> Unit) {
+private fun KeysRow(onEsc: () -> Unit, onSlash: () -> Unit, onUp: () -> Unit, onDown: () -> Unit, onPaste: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -455,6 +617,7 @@ private fun KeysRow(onEsc: () -> Unit, onUp: () -> Unit, onDown: () -> Unit, onP
         verticalAlignment = Alignment.CenterVertically,
     ) {
         KeyChip(label = "Esc", accent = true, onClick = onEsc)
+        KeyChip(icon = R.drawable.ic_slash, label = stringResource(R.string.shell_slash), onClick = onSlash)
         KeyChip(icon = R.drawable.ic_arrow_up, label = stringResource(R.string.shell_key_up), onClick = onUp)
         KeyChip(icon = R.drawable.ic_arrow_down, label = stringResource(R.string.shell_key_down), onClick = onDown)
         Spacer(Modifier.weight(1f))
@@ -496,6 +659,7 @@ private fun KeyChip(
 private fun Composer(
     text: String,
     onText: (String) -> Unit,
+    focus: FocusRequester,
     dictation: Dictation,
     canStop: Boolean,
     onSend: () -> Unit,
@@ -516,13 +680,19 @@ private fun Composer(
             if (text.isEmpty()) {
                 Text(stringResource(R.string.shell_input_hint), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
+            // Text set from outside, like a paste or the "/" key, puts the cursor at its end.
+            var field by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+            val shown = if (field.text == text) field else TextFieldValue(text, TextRange(text.length))
             BasicTextField(
-                value = text,
-                onValueChange = onText,
+                value = shown,
+                onValueChange = {
+                    field = it
+                    if (it.text != text) onText(it.text)
+                },
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
                 cursorBrush = SolidColor(colors.primary),
                 maxLines = 6,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
         }
         ShellMicButton(dictation)
@@ -587,5 +757,6 @@ private val SIDEBAR_WIDTH_FROM = 840.dp
 internal val SIDEBAR_WIDTH = 300.dp
 private const val WORK_TICK_MS = 500L
 private const val QUIET_MS = 2_500L
+private const val BACKSPACE = "\u007f"
 private const val SECOND_ESC_MS = 150L
 private const val CHAT_WRITE_MS = 3_000L

@@ -64,6 +64,7 @@ internal fun ShellSidebar(
     tab: SideTab,
     onTab: (SideTab) -> Unit,
     onCommand: (String) -> Unit,
+    onApply: () -> Unit,
     onNewChat: (String) -> Unit,
     onChat: (AgentChat) -> Unit,
 ) {
@@ -90,9 +91,9 @@ internal fun ShellSidebar(
         }
         Box(Modifier.weight(1f)) {
             when (tab) {
-                SideTab.Chats -> ChatsPane(viewModel, folder, onNewChat, onChat)
-                SideTab.Plugins -> ToolsPane(viewModel, agent, folder, plugins = true, reads, onCommand)
-                SideTab.Mcp -> ToolsPane(viewModel, agent, folder, plugins = false, reads, onCommand)
+                SideTab.Chats -> ChatsPane(viewModel, agent, folder, onNewChat, onChat)
+                SideTab.Plugins -> ToolsPane(viewModel, agent, folder, plugins = true, reads, onCommand, onApply)
+                SideTab.Mcp -> ToolsPane(viewModel, agent, folder, plugins = false, reads, onCommand, onApply)
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -134,25 +135,22 @@ internal fun ShellSidebar(
 @Composable
 private fun ChatsPane(
     viewModel: AppViewModel,
+    agent: Agent,
     folder: String,
     onNewChat: (String) -> Unit,
     onChat: (AgentChat) -> Unit,
 ) {
-    val chats by viewModel.chats.collectAsState()
+    val allChats by viewModel.chats.collectAsState()
     val folders by viewModel.folders.collectAsState()
     val running by viewModel.agentServer.agent.collectAsState()
     val launch by viewModel.agentServer.running.collectAsState()
     var removing by remember { mutableStateOf<String?>(null) }
 
+    // Each agent has its own chats: the sidebar shows the ones of the agent on screen.
+    val chats = allChats.filter { it.agent == agent }
     fun inFolder(chat: AgentChat, path: String) = chat.cwd == path || chat.cwd.startsWith("$path/")
     val loose = chats.filter { chat -> folders.none { inFolder(chat, it) } }
-    // The chat on screen: the one opened again, or the newest the agent began since it started.
-    val currentId = when {
-        running == null || !launch.shell -> null
-        launch.resume != null -> launch.resume
-        else -> chats.filter { it.agent == running && it.cwd == launch.cwd && it.updated >= launch.since - CLOCK_SLACK_MS }
-            .maxByOrNull { it.updated }?.id
-    }
+    val currentId = remember(allChats, running, launch) { viewModel.currentChat(allChats)?.id }
 
     @Composable
     fun ChatRow(chat: AgentChat, indent: Boolean) {
@@ -165,7 +163,6 @@ private fun ChatsPane(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            AgentIcon(chat.agent, 18.dp, Modifier.clip(RoundedCornerShape(4.dp)))
             Text(
                 chat.title,
                 Modifier.weight(1f),
@@ -262,76 +259,6 @@ private fun GroupTitle(icon: Int, title: String) {
     }
 }
 
-/** The agent's plugins or MCP servers, read from its settings, and the way to manage them in the agent. */
-@Composable
-private fun ToolsPane(viewModel: AppViewModel, agent: Agent, folder: String, plugins: Boolean, reads: Int, onCommand: (String) -> Unit) {
-    var tools by remember(agent, plugins, folder) { mutableStateOf<List<AgentTool>?>(null) }
-    LaunchedEffect(agent, plugins, folder, reads) {
-        tools = if (plugins) viewModel.agentPlugins(agent) else viewModel.agentMcp(agent, folder)
-    }
-    val commands = remember(agent) { ShellCommands.of(agent) }
-    val command = if (plugins) commands.plugins else commands.mcp
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
-        val list = tools.orEmpty()
-        if (tools != null && list.isEmpty()) {
-            item {
-                val note = when {
-                    plugins && command == null && agent != Agent.OpenCode -> stringResource(R.string.shell_plugins_unsupported, agent.title)
-                    plugins -> stringResource(R.string.shell_plugins_none, agent.title)
-                    agent == Agent.OpenCode -> stringResource(R.string.shell_mcp_opencode)
-                    else -> stringResource(R.string.shell_mcp_none, agent.title)
-                }
-                Text(note, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        items(list, key = { it.name }) { tool ->
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(tool.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (tool.detail.isNotBlank()) {
-                        Text(
-                            tool.detail,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                tool.enabled?.let { on ->
-                    Text(
-                        stringResource(if (on) R.string.shell_on else R.string.shell_off),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (on) LIVE_GREEN else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        if (!plugins && agent == Agent.ClaudeCode && tools != null) {
-            item {
-                Text(
-                    stringResource(R.string.shell_mcp_claude_account),
-                    Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        if (command != null) {
-            item {
-                OutlinedButton(
-                    onClick = { onCommand(command) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                ) { Text(stringResource(R.string.shell_manage, agent.title)) }
-            }
-        }
-    }
-}
-
 /** Adds a working folder: a new one by name, or one the workspace already has. */
 @Composable
 private fun AddFolderDialog(viewModel: AppViewModel, onDismiss: () -> Unit, onAdded: (String) -> Unit) {
@@ -381,4 +308,3 @@ private fun AddFolderDialog(viewModel: AppViewModel, onDismiss: () -> Unit, onAd
 }
 
 private val LIVE_GREEN = Color(0xFF7BC67E)
-private const val CLOCK_SLACK_MS = 5_000L

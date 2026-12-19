@@ -19,6 +19,8 @@ import io.github.deskezz_exe.reanyphone.agent.AgentLaunch
 import io.github.deskezz_exe.reanyphone.agent.AgentService
 import io.github.deskezz_exe.reanyphone.shell.AgentChat
 import io.github.deskezz_exe.reanyphone.shell.AgentTool
+import io.github.deskezz_exe.reanyphone.shell.AgentTools
+import io.github.deskezz_exe.reanyphone.shell.ToolOffer
 import io.github.deskezz_exe.reanyphone.install.InstallPlan
 import io.github.deskezz_exe.reanyphone.install.InstallService
 import io.github.deskezz_exe.reanyphone.install.InstallState
@@ -232,13 +234,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
+    /**
+     * Whether opening [chat] or a new chat in [folder] with [agent] starts the agent again, which ends what
+     * it is doing.
+     */
+    fun restartsFor(agent: Agent, folder: String? = null, chat: AgentChat? = null): Boolean {
+        val running = agentServer.agent.value ?: return false
+        val now = agentServer.running.value
+        if (running != agent || !now.shell) return true
+        return if (chat != null) now.resume != chat.id && currentChat()?.id != chat.id
+        else now.cwd != existing(folder ?: now.cwd) || agentServer.state.value !is AgentState.Ready
+    }
+
     /** Opens [chat] again: its agent starts in the chat's folder and continues it. */
     fun openChat(chat: AgentChat) {
         val running = agentServer.agent.value
         val now = agentServer.running.value
         app.selections.save(Selection(chat.agent, lastSelection?.speech.orEmpty()))
         settings.shellFolder = chat.cwd
-        if (running == chat.agent && now.shell && now.resume == chat.id) {
+        if (running == chat.agent && now.shell && (now.resume == chat.id || currentChat()?.id == chat.id)) {
             page.value = Screen.Shell(chat.agent)
             return
         }
@@ -266,9 +280,62 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    suspend fun agentMcp(agent: Agent, cwd: String): List<AgentTool> = app.agentChats.mcp(agent, cwd)
+    /**
+     * The chat on screen: the one opened again, or the newest that the running agent began in its folder
+     * since it started. Null while it has written none.
+     */
+    fun currentChat(chats: List<AgentChat> = _chats.value): AgentChat? {
+        val running = agentServer.agent.value ?: return null
+        val launch = agentServer.running.value
+        if (!launch.shell) return null
+        launch.resume?.let { id -> return chats.firstOrNull { it.agent == running && it.id == id } ?: AgentChat(running, id, "", launch.cwd, 0) }
+        return chats.filter { it.agent == running && it.cwd == launch.cwd && it.updated >= launch.since - CLOCK_SLACK_MS }
+            .maxByOrNull { it.updated }
+    }
 
-    suspend fun agentPlugins(agent: Agent): List<AgentTool> = app.agentChats.plugins(agent)
+    /** Starts the running agent again in the shell, on the chat it shows, so that it reads its settings anew. */
+    fun restartShell() {
+        val running = agentServer.agent.value ?: return
+        val now = agentServer.running.value
+        val chat = currentChat()
+        viewModelScope.launch {
+            // OpenCode's background server keeps the settings it read: it starts again with the agent.
+            if (running == Agent.OpenCode) tools.stopOpenCodeService()
+            agentServer.launch = AgentLaunch(cwd = now.cwd, resume = chat?.id, shell = true)
+            startShell(running, running)
+        }
+    }
+
+    // The agents' MCP servers, plugins and effort
+
+    private val tools get() = app.agentTools
+
+    suspend fun agentMcp(agent: Agent, cwd: String): List<AgentTool> = tools.mcp(agent, cwd)
+    suspend fun agentPlugins(agent: Agent): List<AgentTool> = tools.plugins(agent)
+    suspend fun pluginOffers(agent: Agent): List<ToolOffer> = tools.offers(agent)
+    suspend fun setMcpEnabled(agent: Agent, cwd: String, name: String, on: Boolean) = tools.setMcpEnabled(agent, cwd, name, on)
+    suspend fun removeMcp(agent: Agent, cwd: String, name: String) = tools.removeMcp(agent, cwd, name)
+    suspend fun addMcp(agent: Agent, name: String, target: String) = tools.addMcp(agent, name, target)
+    suspend fun setPluginEnabled(agent: Agent, id: String, on: Boolean) = tools.setPluginEnabled(agent, id, on)
+    suspend fun installPlugin(agent: Agent, id: String) = tools.installPlugin(agent, id)
+    suspend fun removePlugin(agent: Agent, id: String) = tools.removePlugin(agent, id)
+
+    /** The agent's effort now, if the app knows it, and the levels it offers. */
+    suspend fun effort(agent: Agent): Pair<String?, List<String>> = withContext(Dispatchers.IO) {
+        when (agent) {
+            Agent.ClaudeCode -> tools.claudeEffort() to AgentTools.CLAUDE_LEVELS
+            Agent.Codex -> tools.codexEffort()
+            Agent.OpenCode -> tools.openCodeVariant() to emptyList()
+            Agent.DeepSeek -> null to emptyList()
+        }
+    }
+
+    /** Sets Codex's effort in its settings and starts it again on the same chat, where the level applies. */
+    fun setCodexEffort(level: String) {
+        viewModelScope.launch {
+            if (tools.setCodexEffort(level).ok) restartShell()
+        }
+    }
 
     /** Folders in the workspace the user may add, apart from the ones already added. */
     suspend fun workspaceFolders(): List<String> = withContext(Dispatchers.IO) {
@@ -501,6 +568,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private companion object {
         /** How long a requested start may take to reach the service before the screen starts the agent itself. */
         const val REQUEST_WAIT_MS = 15_000L
+        /** How far the clocks of the app and of a chat file may differ. */
+        const val CLOCK_SLACK_MS = 5_000L
         const val MEMORY_POLL_MS = 3_000L
     }
 }

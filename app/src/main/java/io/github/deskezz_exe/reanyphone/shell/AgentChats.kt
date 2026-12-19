@@ -20,12 +20,9 @@ import java.io.File
 /** A chat an agent keeps: the shell lists it and opens it again with the agent's own way to continue a chat. */
 data class AgentChat(val agent: Agent, val id: String, val title: String, val cwd: String, val updated: Long)
 
-/** An MCP server or a plugin, as the agent's own settings name it. */
-data class AgentTool(val name: String, val detail: String, val enabled: Boolean?)
-
 /**
- * Reads what the agents keep in their own files: their chats, MCP servers and plugins. Nothing here is
- * written; changes go through the agent's own commands, in its terminal.
+ * Reads the chats the agents keep in their own files. Nothing here is written: the agents continue
+ * their chats themselves.
  */
 class AgentChats(private val paths: LinuxPaths, private val linux: LinuxEnvironment) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -135,77 +132,6 @@ class AgentChats(private val paths: LinuxPaths, private val linux: LinuxEnvironm
         }
     }
 
-    /** The agent's MCP servers, from its settings. */
-    suspend fun mcp(agent: Agent, cwd: String): List<AgentTool> = withContext(Dispatchers.IO) {
-        safe {
-            when (agent) {
-                Agent.ClaudeCode -> {
-                    val settings = readJson(File(home, ".claude.json"))
-                    val user = (settings?.get("mcpServers") as? JsonObject).orEmpty()
-                    val project = (((settings?.get("projects") as? JsonObject)?.get(cwd) as? JsonObject)?.get("mcpServers") as? JsonObject).orEmpty()
-                    (user + project).map { (name, value) -> AgentTool(name, describeServer(value), null) }
-                }
-                Agent.Codex -> {
-                    val config = File(home, ".codex/config.toml").takeIf { it.isFile }?.readText().orEmpty()
-                    CODEX_MCP.findAll(config).map { it.groupValues[2] }.distinct()
-                        .map { AgentTool(it, "config.toml", null) }.toList()
-                }
-                Agent.OpenCode -> {
-                    val config = openCodeConfig()
-                    (config?.get("mcp") as? JsonObject).orEmpty().map { (name, value) ->
-                        val server = value as? JsonObject
-                        AgentTool(name, describeServer(value), (server?.get("enabled") as? JsonPrimitive)?.booleanOrNull ?: true)
-                    }
-                }
-                Agent.DeepSeek -> emptyList()
-            }
-        }
-    }
-
-    /** The agent's plugins, for an agent that has them. */
-    suspend fun plugins(agent: Agent): List<AgentTool> = withContext(Dispatchers.IO) {
-        safe {
-            when (agent) {
-                Agent.ClaudeCode -> {
-                    val installed = (readJson(File(home, ".claude/plugins/installed_plugins.json"))?.get("plugins") as? JsonObject).orEmpty()
-                    val enabled = (readJson(File(home, ".claude/settings.json"))?.get("enabledPlugins") as? JsonObject).orEmpty()
-                    installed.keys.map { key ->
-                        AgentTool(key.substringBefore('@'), key.substringAfter('@', ""), (enabled[key] as? JsonPrimitive)?.booleanOrNull ?: false)
-                    }
-                }
-                Agent.OpenCode -> (openCodeConfig()?.get("plugin") as? JsonArray).orEmpty().mapNotNull { element ->
-                    (element as? JsonPrimitive)?.contentOrNull?.let { AgentTool(it, "opencode.json", true) }
-                }
-                Agent.Codex, Agent.DeepSeek -> emptyList()
-            }
-        }
-    }
-
-    private fun openCodeConfig(): JsonObject? {
-        val dir = File(home, ".config/opencode")
-        return listOf("opencode.jsonc", "opencode.json").firstNotNullOfOrNull { name ->
-            File(dir, name).takeIf { it.isFile }?.let { readJson(it, comments = true) }
-        }
-    }
-
-    private fun describeServer(value: JsonElement): String {
-        val server = value as? JsonObject ?: return ""
-        server.text("url")?.let { return it }
-        val command = server["command"]
-        return when (command) {
-            is JsonArray -> command.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.joinToString(" ")
-            is JsonPrimitive -> (listOfNotNull(command.contentOrNull) +
-                (server["args"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }).joinToString(" ")
-            else -> server.text("type").orEmpty()
-        }
-    }
-
-    private fun readJson(file: File, comments: Boolean = false): JsonObject? {
-        if (!file.isFile) return null
-        val text = file.readText().let { if (comments) stripComments(it) else it }
-        return runCatching { json.parseToJsonElement(text) as? JsonObject }.getOrNull()
-    }
-
     private fun parse(line: String): JsonObject? =
         if (line.startsWith("{")) runCatching { json.parseToJsonElement(line) as? JsonObject }.getOrNull() else null
 
@@ -237,7 +163,6 @@ class AgentChats(private val paths: LinuxPaths, private val linux: LinuxEnvironm
         private const val MAX_CHATS = 100
         private const val HEAD_LINES = 60
         private const val TITLE_LENGTH = 80
-        private val CODEX_MCP = Regex("""(?m)^\s*\[mcp_servers\.("?)([^\]".]+)\1]""")
 
         /** JSON with `//` and `/* */` comments and trailing commas, as OpenCode allows, made plain. */
         fun stripComments(text: String): String {
