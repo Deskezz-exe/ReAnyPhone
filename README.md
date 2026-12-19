@@ -29,7 +29,8 @@ Everything runs on the phone. The agent talks to its AI model over the internet,
 
 | Feature | What you get |
 |---|---|
-| **Four agents** | [OpenCode](https://opencode.ai), DeepSeek Harness, [Claude Code](https://www.anthropic.com/claude-code) and [Codex](https://openai.com/codex). Install the ones you want and remove them with a long press. Each one is updated to its latest version. |
+| **Three agents** | [OpenCode](https://opencode.ai), [Claude Code](https://www.anthropic.com/claude-code) and [Codex](https://openai.com/codex). Install the ones you want and remove them with a long press. Each one is updated to its latest version. |
+| **Easy controls** | Each agent runs in its own terminal, with simple controls around it: an input field with the microphone, keys for Esc and the arrows, a **/** key for the agent's commands, files to attach, the model and effort. The side panel keeps each agent's chats by folder and lists its MCP servers and plugins: switch them on and off, remove them, add new ones. |
 | **Voice input** | Tap the microphone and speak. Speech is recognised on the phone, without the internet: **GigaAM** for Russian and English, **Whisper** for other languages. |
 | **Your phone's files** | One switch lets the agent see Download, DCIM, Movies and the other shared folders. Turn it off and the agent only sees its own workspace. |
 | **Linux terminal** | A full terminal with Esc, Tab, arrows and the microphone in its bar. Install anything with `apt`, `npm` or `pip`. |
@@ -106,7 +107,7 @@ Open an [issue](https://github.com/Deskezz-exe/ReAnyPhone/issues) and say what y
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) with [GigaAM](https://github.com/salute-developers/GigaAM), and [whisper.cpp](https://github.com/ggml-org/whisper.cpp) for speech
 - Kotlin and Jetpack Compose for the app
 
-The agents, their names and logos belong to their owners. ReAnyPhone is not affiliated with OpenCode, DeepSeek, Anthropic or OpenAI.
+The agents, their names and logos belong to their owners. ReAnyPhone is not affiliated with OpenCode, Anthropic or OpenAI.
 
 ## Author
 
