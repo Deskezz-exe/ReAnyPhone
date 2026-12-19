@@ -15,7 +15,8 @@ Linux inside an app, no root: the agent edits video, makes pictures, writes code
 
 **English** · [Русский](README.ru.md)
 
-<img src="docs/images/home.png" width="860" alt="ReAnyPhone home screen with agents, speech models and tools">
+[![Try it in the browser](https://img.shields.io/badge/%E2%96%B6%20try%20it-in%20the%20browser-F5741C?style=for-the-badge)](https://deskezz-exe.github.io/ReAnyPhone/)<br>
+<sub>A clickable copy of the app for phone and tablet, and what the agent made on a tablet.</sub>
 
 </div>
 
@@ -41,21 +42,9 @@ Everything runs on the phone. The agent talks to its AI model over the internet,
 | **Updates** | The app finds new versions on GitHub and installs them for you. |
 | **English and Russian** | Follows the phone's language, or pick one in Settings. |
 
-<div align="center">
+## See it in action
 
-<img src="docs/images/opencode.png" width="860" alt="OpenCode open in ReAnyPhone with the phone files switch at the top">
-
-*OpenCode with the phone files switch at the top and the microphone at the bottom.*
-
-<img src="docs/images/mic.gif" width="860" alt="Speaking into the microphone puts the text into the agent's input field">
-
-*Tap the microphone, speak, and the words land in the input field. Recognised on the phone by GigaAM.*
-
-<img src="docs/images/terminal.gif" width="860" alt="Installing http-server in the terminal makes its icon appear on the home screen">
-
-*`npm i -g http-server` in the terminal, and the program gets its own icon.*
-
-</div>
+The [website](https://deskezz-exe.github.io/ReAnyPhone/) has a clickable copy of ReAnyPhone: switch between a phone and a tablet, open the agents, give them a task, try the microphone, the files and the terminal. It also shows real results an agent made on a Xiaomi Mi Pad 6.
 
 ## Quick start
 
