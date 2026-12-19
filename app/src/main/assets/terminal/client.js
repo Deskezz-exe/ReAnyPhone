@@ -34,6 +34,7 @@
     };
     socket.onmessage = function (event) {
       term.write(typeof event.data === 'string' ? event.data : new Uint8Array(event.data));
+      busy();
     };
     socket.onclose = function () {
       socket = null;
@@ -43,6 +44,15 @@
   term.onData(function (data) { send('i' + data); });
   window.addEventListener('resize', resize);
   new ResizeObserver(resize).observe(document.getElementById('screen'));
+
+  // Tells the app, at most a few times a second, that the program is printing: an agent at work does.
+  var lastBusy = 0;
+  function busy() {
+    var now = Date.now();
+    if (now - lastBusy < 400) return;
+    lastBusy = now;
+    if (window.ReAnyPhone && window.ReAnyPhone.output) window.ReAnyPhone.output();
+  }
 
   // Keys a phone keyboard lacks, for the app's bar under the page.
   var KEYS = {
@@ -57,6 +67,18 @@
         key = (term.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[') + key;
       }
       send('i' + key);
+    },
+    // Text as if pasted: a program that asks for pasted text gets it in one piece, line breaks and all.
+    paste: function (text) {
+      term.paste(text);
+    },
+    // Text and then Enter, sent a moment apart so that the program sees the Enter as a key of its own.
+    submit: function (text) {
+      if (text) term.paste(text);
+      setTimeout(function () { send('i\r'); }, text ? 250 : 0);
+    },
+    scrollToBottom: function () {
+      term.scrollToBottom();
     },
   };
   connect();

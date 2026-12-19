@@ -111,7 +111,10 @@ object UserFiles {
         val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
             if (cursor.moveToFirst()) cursor.getString(0) else null
         } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file"
-        val target = freeName(dir, name)
+        // A pasted picture may come without a name; its type gives it the right ending.
+        val extension = resolver.getType(uri)?.let { android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
+        val named = if ('.' !in name && extension != null) "$name.$extension" else name
+        val target = freeName(dir, named)
         val input = resolver.openInputStream(uri) ?: throw IOException("Cannot read $uri")
         try {
             input.use { source -> target.outputStream().use { source.copyTo(it, BUFFER) } }

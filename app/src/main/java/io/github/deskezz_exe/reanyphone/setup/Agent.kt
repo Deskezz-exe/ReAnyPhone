@@ -28,6 +28,10 @@ enum class Agent(
     /** For an agent from npm, about how much it downloads and then takes on disk. */
     val npmDownload: Long = 0,
     val npmUnpacked: Long = 0,
+    /** Offered on the home screen; one that is not stays in the code, ready to come back. */
+    val offered: Boolean = true,
+    /** The agent has a terminal version as well as a web one, which the shell shows. */
+    val hasTerminal: Boolean = terminal,
 ) {
     OpenCode(
         "opencode",
@@ -41,6 +45,7 @@ enum class Agent(
         "/opt/opencode",
         "lib/node_modules/@opencode/cli-linux-arm64/bin/opencode",
         "opencode",
+        hasTerminal = true,
     ),
     DeepSeek(
         "deepseek",
@@ -53,6 +58,8 @@ enum class Agent(
         "/opt/deepseek",
         "bin/dsh",
         "dsh",
+        // No terminal version of its own, so the shell cannot show it; hidden for now.
+        offered = false,
     ),
 
     // Not part of the environment: Claude Code may not be passed on, so the phone installs it from npm,
@@ -110,6 +117,9 @@ enum class Agent(
         cd /root && rm -rf ${dataPaths.joinToString(" ")}
     """.trimIndent()
 
+    /** Whether the agent shows its terminal: always for a terminal agent, and in the [shell] for one that has one. */
+    fun inTerminal(shell: Boolean) = terminal || (shell && hasTerminal)
+
     /** The command that starts the agent's own program, as the link in `/usr/local/bin` names it. */
     val command: String get() = versionCommand.substringBefore(' ')
 
@@ -130,6 +140,9 @@ enum class Agent(
 
     companion object {
         fun byId(id: String?) = entries.firstOrNull { it.id == id }
+
+        /** The agents the app offers, in the order of the home screen. */
+        val shown: List<Agent> get() = entries.filter { it.offered }
 
         /** The agent installed from npm as [part], if [part] is one. */
         fun fromNpmPart(part: String) = entries.firstOrNull { it.fromNpm && it.part == part }

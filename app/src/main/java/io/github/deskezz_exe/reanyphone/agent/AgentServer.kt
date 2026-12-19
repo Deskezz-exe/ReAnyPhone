@@ -33,12 +33,22 @@ sealed interface AgentState {
     data object Stopped : AgentState
     data object Starting : AgentState
 
-    /** The agent's web interface answers at [url]. */
-    data class Ready(val url: String, val login: Login?) : AgentState
+    /** The agent's web interface answers at [url]; a [terminal] one shows the agent's terminal. */
+    data class Ready(val url: String, val login: Login?, val terminal: Boolean = false) : AgentState
 
     /** The agent keeps stopping; [log] is the last of what it printed. */
     data class Failed(val log: String) : AgentState
 }
+
+/**
+ * Where and how the agent starts: in which folder of Linux, continuing which of its chats, and whether for the
+ * shell, which shows every agent that has one in its terminal.
+ */
+data class AgentLaunch(
+    val cwd: String = LinuxPaths.GUEST_WORKSPACE,
+    val resume: String? = null,
+    val shell: Boolean = false,
+)
 
 /** Runs the chosen agent's web server inside Debian and starts it again if it stops. */
 class AgentServer(
@@ -63,6 +73,15 @@ class AgentServer(
 
     /** The agent this server runs or last failed to run, or null while none does. */
     val agent: StateFlow<Agent?> = _agent.asStateFlow()
+
+    /** How the next start goes; set before starting or restarting the agent. */
+    @Volatile
+    var launch = AgentLaunch()
+
+    private val _running = MutableStateFlow(AgentLaunch())
+
+    /** How the agent that runs now was started. */
+    val running: StateFlow<AgentLaunch> = _running.asStateFlow()
 
     /** A server that was told to stop needs a moment; the next one waits for it. */
     private val turn = Mutex()
@@ -107,15 +126,18 @@ class AgentServer(
             }
             DSH_URL.find(line)?.let { printedUrl.complete(it.groupValues[1]) }
         }
+        val launch = launch
+        _running.value = launch
+        val terminal = selection.agent.inTerminal(launch.shell)
         try {
             val bindings = phoneFiles.bindings()
-            prepare(selection, phoneFiles = bindings.isNotEmpty())
+            prepare(selection, launch, terminal, phoneFiles = bindings.isNotEmpty())
             val port = LocalServer.freePort()
             val password = LocalServer.newPassword()
             coroutineScope {
                 val process = launch {
                     val code = linux.run(
-                        script(selection.agent, port, password),
+                        script(selection.agent, launch, terminal, port, password),
                         extraBindings = bindings,
                         onLine = ::remember,
                     )
@@ -123,17 +145,17 @@ class AgentServer(
                 }
                 val ready = launch {
                     val state = withTimeoutOrNull(START_TIMEOUT_MS) {
-                        when (selection.agent) {
-                            Agent.OpenCode -> {
+                        when {
+                            terminal -> {
+                                LocalServer.awaitAnswer("http://127.0.0.1:$port/")
+                                AgentState.Ready(TerminalPage.url(port, password), null, terminal = true)
+                            }
+                            selection.agent == Agent.OpenCode -> {
                                 val login = Login("opencode", password)
                                 LocalServer.awaitAnswer("http://127.0.0.1:$port/", login.user, login.password)
                                 AgentState.Ready("http://127.0.0.1:$port/", login)
                             }
-                            Agent.DeepSeek -> AgentState.Ready(printedUrl.await(), null)
-                            Agent.ClaudeCode, Agent.Codex -> {
-                                LocalServer.awaitAnswer("http://127.0.0.1:$port/")
-                                AgentState.Ready(TerminalPage.url(port, password), null)
-                            }
+                            else -> AgentState.Ready(printedUrl.await(), null)
                         }
                     }
                     if (state != null) {
@@ -153,9 +175,13 @@ class AgentServer(
         return synchronized(log) { log.joinToString("\n") }
     }
 
-    private suspend fun prepare(selection: Selection, phoneFiles: Boolean) = withContext(Dispatchers.IO) {
+    private suspend fun prepare(selection: Selection, launch: AgentLaunch, terminal: Boolean, phoneFiles: Boolean) = withContext(Dispatchers.IO) {
         val workspace = File(paths.userHome, LinuxPaths.GUEST_WORKSPACE.removePrefix("${LinuxPaths.GUEST_HOME}/"))
         workspace.mkdirs()
+        // A chat's folder inside the home folder is made here; one elsewhere, such as the phone's, must exist.
+        if (launch.cwd.startsWith("${LinuxPaths.GUEST_HOME}/")) {
+            File(paths.userHome, launch.cwd.removePrefix("${LinuxPaths.GUEST_HOME}/")).mkdirs()
+        }
         val phoneRules = if (phoneFiles) PHONE_FILES_ON else PHONE_FILES_OFF
         File(workspace, "AGENTS.md").writeText(rules().trimEnd() + "\n\n" + phoneRules)
         GuestSetup.writeEnvironment(paths)
@@ -165,7 +191,7 @@ class AgentServer(
             // Claude Code does not read AGENTS.md: it gets the rules at its start.
             Agent.ClaudeCode, Agent.Codex -> Unit
         }
-        if (selection.agent.terminal) TerminalPage.install(paths, asset)
+        if (terminal) TerminalPage.install(paths, asset)
         SpeechScripts.install(paths, asset)
     }
 
@@ -177,34 +203,48 @@ class AgentServer(
         file.writeText(text)
     }
 
-    private fun script(agent: Agent, port: Int, password: String) = when (agent) {
-        Agent.OpenCode -> """
-            export OPENCODE_PASSWORD=$password
-            cd ${LinuxPaths.GUEST_WORKSPACE}
-            exec opencode serve --hostname 127.0.0.1 --port $port
-        """
-        // The whole system is the agent's sandbox: Android already keeps it inside the app.
-        Agent.DeepSeek -> """
-            export DSH_PERMISSION_MODE=danger-full-access
-            cd ${LinuxPaths.GUEST_WORKSPACE}
-            exec dsh --profile web --no-open --host 127.0.0.1 --port $port
-        """
-        // Claude Code takes the whole system as its sandbox only when told that it is one: it runs as root here.
-        Agent.ClaudeCode -> """
-            export IS_SANDBOX=1 DISABLE_AUTOUPDATER=1
-            cd ${LinuxPaths.GUEST_WORKSPACE}
-            exec ${terminal(port, password)} claude --dangerously-skip-permissions --append-system-prompt "$(cat AGENTS.md)"
-        """
-        // Codex's own sandbox needs kernel features proot does not have; the app's Linux is the sandbox.
-        Agent.Codex -> """
-            cd ${LinuxPaths.GUEST_WORKSPACE}
-            exec ${terminal(port, password)} codex --dangerously-bypass-approvals-and-sandbox
-        """
-    }.trimIndent()
+    private fun script(agent: Agent, launch: AgentLaunch, terminal: Boolean, port: Int, password: String): String {
+        val cd = "cd ${shellQuote(launch.cwd)} 2>/dev/null || cd ${LinuxPaths.GUEST_WORKSPACE}"
+        val resume = launch.resume?.let(::shellQuote)
+        val rules = "${LinuxPaths.GUEST_WORKSPACE}/AGENTS.md"
+        return when (agent) {
+            Agent.OpenCode -> if (terminal) {
+                """
+                $cd
+                exec ${terminal(port, password)} opencode${resume?.let { " --session $it" }.orEmpty()}
+                """
+            } else {
+                """
+                export OPENCODE_PASSWORD=$password
+                cd ${LinuxPaths.GUEST_WORKSPACE}
+                exec opencode serve --hostname 127.0.0.1 --port $port
+                """
+            }
+            // The whole system is the agent's sandbox: Android already keeps it inside the app.
+            Agent.DeepSeek -> """
+                export DSH_PERMISSION_MODE=danger-full-access
+                cd ${LinuxPaths.GUEST_WORKSPACE}
+                exec dsh --profile web --no-open --host 127.0.0.1 --port $port
+            """
+            // Claude Code takes the whole system as its sandbox only when told that it is one: it runs as root here.
+            Agent.ClaudeCode -> """
+                export IS_SANDBOX=1 DISABLE_AUTOUPDATER=1
+                $cd
+                exec ${terminal(port, password)} claude --dangerously-skip-permissions${resume?.let { " --resume $it" }.orEmpty()} --append-system-prompt "$(cat $rules)"
+            """
+            // Codex's own sandbox needs kernel features proot does not have; the app's Linux is the sandbox.
+            Agent.Codex -> """
+                $cd
+                exec ${terminal(port, password)} codex${resume?.let { " resume $it" }.orEmpty()} --dangerously-bypass-approvals-and-sandbox
+            """
+        }.trimIndent()
+    }
 
     private fun terminal(port: Int, password: String) = TerminalPage.command(port, password)
 
     private companion object {
+        fun shellQuote(text: String) = "'" + text.replace("'", "'\\''") + "'"
+
         const val TAG = "AgentServer"
         const val MAX_FAILURES = 4
         const val STABLE_SECONDS = 60L
