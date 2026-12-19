@@ -296,8 +296,10 @@
     <string name="shell_paste_empty">The clipboard is empty</string>
     <string name="shell_attach_failed">Could not add the file</string>
     <string name="shell_remove_file">Remove %1$s</string>
-    <string name="shell_folders">Working folders</string>
-    <string name="shell_loose">Chats outside folders</string>
+    <string name="shell_show_more">Show more</string>
+    <string name="shell_show_less">Show less</string>
+    <string name="shell_new_chat_in">New chat in %1$s</string>
+    <string name="shell_folder_empty">No chats here yet</string>
     <string name="shell_no_chats">No chats yet</string>
     <string name="shell_add_folder">Add a folder</string>
     <string name="shell_folder_name">New folder</string>

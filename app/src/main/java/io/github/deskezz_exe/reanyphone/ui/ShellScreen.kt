@@ -12,6 +12,9 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +56,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +72,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -270,9 +275,15 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
         scope.launch { drawer.open() }
     }
 
+    // The sidebar keeps the width the user dragged its edge to.
+    var sideWidth by remember { mutableFloatStateOf(viewModel.settings.sidebarWidth.takeIf { it > 0f } ?: SIDEBAR_WIDTH.value) }
+    val density = LocalDensity.current
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= SIDEBAR_WIDTH_FROM
         val width = maxWidth
+        val widest = (maxWidth * SIDEBAR_SHARE).coerceAtLeast(SIDEBAR_MIN)
+        val side = sideWidth.dp.coerceIn(SIDEBAR_MIN, widest)
         val sidebar: @Composable () -> Unit = {
             ShellSidebar(
                 viewModel = viewModel,
@@ -301,7 +312,7 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
                     viewModel = viewModel,
                     agent = agent,
                     folder = folder,
-                    width = if (wide) width - SIDEBAR_WIDTH else width,
+                    width = if (wide) width - side - SIDEBAR_HANDLE else width,
                     showMenu = !wide,
                     commands = commands,
                     onMenu = { openSide(SideTab.Chats) },
@@ -353,10 +364,25 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
         }
         if (wide) {
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.width(SIDEBAR_WIDTH).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer).systemBarsPadding()) {
+                Box(Modifier.width(side).fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer).systemBarsPadding()) {
                     sidebar()
                 }
-                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                // The edge of the sidebar: a finger drags it to make the sidebar narrower or wider.
+                Box(
+                    Modifier.width(SIDEBAR_HANDLE).fillMaxHeight()
+                        .draggable(
+                            rememberDraggableState { delta ->
+                                val now = sideWidth.dp.coerceIn(SIDEBAR_MIN, widest)
+                                sideWidth = (now + with(density) { delta.toDp() }).coerceIn(SIDEBAR_MIN, widest).value
+                            },
+                            Orientation.Horizontal,
+                            onDragStopped = { viewModel.settings.sidebarWidth = sideWidth },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Box(Modifier.size(width = 4.dp, height = 36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.outline))
+                }
                 Box(Modifier.weight(1f)) { main() }
             }
         } else {
@@ -755,6 +781,9 @@ private val RECORDING = Color(0xFFD64545)
 /** From this width the sidebar stays open beside the terminal. */
 private val SIDEBAR_WIDTH_FROM = 840.dp
 internal val SIDEBAR_WIDTH = 300.dp
+private val SIDEBAR_MIN = 200.dp
+private val SIDEBAR_HANDLE = 12.dp
+private const val SIDEBAR_SHARE = 0.5f
 private const val WORK_TICK_MS = 500L
 private const val QUIET_MS = 2_500L
 private const val BACKSPACE = "\u007f"

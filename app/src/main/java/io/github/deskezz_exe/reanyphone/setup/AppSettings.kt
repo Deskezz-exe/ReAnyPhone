@@ -41,6 +41,11 @@ class AppSettings(context: Context) {
         get() = preferences.getString(SHELL_FOLDER, null)
         set(value) = preferences.edit { putString(SHELL_FOLDER, value) }
 
+    /** The width of the shell's sidebar the user dragged it to, in dp, or 0 for the usual width. */
+    var sidebarWidth: Float
+        get() = preferences.getFloat(SIDEBAR_WIDTH, 0f)
+        set(value) = preferences.edit { putFloat(SIDEBAR_WIDTH, value) }
+
     /** The id of the speech model the user picked for the microphone, or null before the first pick. */
     val speechModel: StateFlow<String?> = _speechModel.asStateFlow()
 
@@ -84,5 +89,6 @@ class AppSettings(context: Context) {
         const val SHELL = "shell"
         const val FOLDERS = "shell_folders"
         const val SHELL_FOLDER = "shell_folder"
+        private const val SIDEBAR_WIDTH = "sidebar_width"
     }
 }

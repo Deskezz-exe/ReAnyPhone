@@ -7,14 +7,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -33,12 +37,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,8 +59,9 @@ import io.github.deskezz_exe.reanyphone.shell.AgentTool
 import io.github.deskezz_exe.reanyphone.shell.ShellCommands
 
 /**
- * The side of the shell: working folders with their chats, chats outside folders, and the agent's plugins
- * and MCP servers. A folder starts a new chat in it; a chat opens again where it was.
+ * The side of the shell: working folders with their chats inside, chats outside folders beside them, and the
+ * agent's plugins and MCP servers. A folder opens and closes, its + starts a new chat in it; a chat opens again
+ * where it was.
  */
 @Composable
 internal fun ShellSidebar(
@@ -145,33 +152,68 @@ private fun ChatsPane(
     val running by viewModel.agentServer.agent.collectAsState()
     val launch by viewModel.agentServer.running.collectAsState()
     var removing by remember { mutableStateOf<String?>(null) }
+    // Folders the user closed, and folders that show all their chats.
+    val closed = remember { mutableStateMapOf<String, Boolean>() }
+    val showAll = remember { mutableStateMapOf<String, Boolean>() }
 
     // Each agent has its own chats: the sidebar shows the ones of the agent on screen.
     val chats = allChats.filter { it.agent == agent }
     fun inFolder(chat: AgentChat, path: String) = chat.cwd == path || chat.cwd.startsWith("$path/")
-    val loose = chats.filter { chat -> folders.none { inFolder(chat, it) } }
+    // A chat belongs to the deepest folder it is in, so that it shows once.
+    fun home(chat: AgentChat) = folders.filter { inFolder(chat, it) }.maxByOrNull { it.length }
+    val loose = chats.filter { home(it) == null }
     val currentId = remember(allChats, running, launch) { viewModel.currentChat(allChats)?.id }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     @Composable
-    fun ChatRow(chat: AgentChat, indent: Boolean) {
+    fun ChatRow(chat: AgentChat, nested: Boolean) {
         val current = running == chat.agent && chat.id == currentId
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (current) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                .clickable { onChat(chat) }
-                .padding(start = if (indent) 30.dp else 10.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (nested) {
+                // The line under the folder: what hangs on it is inside the folder.
+                Spacer(Modifier.width(FOLDER_ICON_CENTER))
+                Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+            }
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                    .background(if (current) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .clickable { onChat(chat) }
+                    .padding(start = if (nested) 18.dp else ROW_START, end = 10.dp, top = 9.dp, bottom = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (!nested) {
+                    Icon(painterResource(R.drawable.ic_chat), contentDescription = null, tint = muted, modifier = Modifier.size(ICON_SIZE))
+                }
+                Text(
+                    chat.title,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (current) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (current) Box(Modifier.size(8.dp).clip(CircleShape).background(LIVE_GREEN))
+            }
+        }
+    }
+
+    @Composable
+    fun NestedNote(text: String, onClick: (() -> Unit)? = null) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 8.dp)) {
+            Spacer(Modifier.width(FOLDER_ICON_CENTER))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
             Text(
-                chat.title,
-                Modifier.weight(1f),
+                text,
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                    .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                    .padding(start = 18.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (current) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                color = muted,
             )
-            if (current) Box(Modifier.size(8.dp).clip(CircleShape).background(LIVE_GREEN))
         }
     }
 
@@ -191,44 +233,79 @@ private fun ChatsPane(
                 Text(
                     " · " + folderName(folder),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (folders.isNotEmpty()) {
-            item(key = "folders") { GroupTitle(R.drawable.ic_folder, stringResource(R.string.shell_folders)) }
-        }
         folders.forEach { path ->
-            val inside = chats.filter { inFolder(it, path) }
+            val inside = chats.filter { home(it) == path }
+            val open = closed[path] != true
             item(key = "folder:$path") {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (path == folder) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
-                        .combinedClickable(onClick = { onNewChat(path) }, onLongClick = { removing = path })
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
+                        .combinedClickable(onClick = { closed[path] = open }, onLongClick = { removing = path })
+                        .padding(start = 4.dp, end = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                    Text(folderName(path), Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${inside.size}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+                    Icon(
+                        painterResource(R.drawable.ic_expand),
+                        contentDescription = null,
+                        tint = muted,
+                        modifier = Modifier.size(CHEVRON_SIZE).rotate(if (open) 0f else -90f),
+                    )
+                    Spacer(Modifier.width(CHEVRON_GAP))
+                    Icon(painterResource(R.drawable.ic_folder), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(ICON_SIZE))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        folderName(path),
+                        Modifier.weight(1f).padding(vertical = 9.dp),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!open && inside.isNotEmpty()) {
+                        Text("${inside.size}", color = muted, style = MaterialTheme.typography.labelMedium)
+                    }
+                    // A new chat in this folder.
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).clickable { onNewChat(path) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_add),
+                            contentDescription = stringResource(R.string.shell_new_chat_in, folderName(path)),
+                            tint = muted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
-            items(inside, key = { "${it.agent.id}:${it.id}:$path" }) { ChatRow(it, indent = true) }
+            if (open) {
+                val all = showAll[path] == true
+                val shown = if (all) inside else inside.take(FOLDER_CHATS)
+                items(shown, key = { "${it.agent.id}:${it.id}:$path" }) { ChatRow(it, nested = true) }
+                when {
+                    inside.isEmpty() -> item(key = "empty:$path") { NestedNote(stringResource(R.string.shell_folder_empty)) }
+                    inside.size > FOLDER_CHATS -> item(key = "more:$path") {
+                        NestedNote(stringResource(if (all) R.string.shell_show_less else R.string.shell_show_more)) { showAll[path] = !all }
+                    }
+                }
+            }
         }
-        item(key = "loose") { GroupTitle(R.drawable.ic_chat, stringResource(R.string.shell_loose)) }
-        if (chats.isEmpty()) {
+        if (folders.isNotEmpty() && loose.isNotEmpty()) item(key = "gap") { Spacer(Modifier.size(8.dp)) }
+        if (folders.isEmpty() && chats.isEmpty()) {
             item(key = "empty") {
                 Text(
                     stringResource(R.string.shell_no_chats),
                     Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = muted,
                 )
             }
         }
-        items(loose, key = { "${it.agent.id}:${it.id}" }) { ChatRow(it, indent = false) }
+        items(loose, key = { "${it.agent.id}:${it.id}" }) { ChatRow(it, nested = false) }
         item(key = "end") { Spacer(Modifier.size(12.dp)) }
     }
     removing?.let { path ->
@@ -244,18 +321,6 @@ private fun ChatsPane(
             },
             dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.shell_cancel)) } },
         )
-    }
-}
-
-@Composable
-private fun GroupTitle(icon: Int, title: String) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(title.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -308,3 +373,13 @@ private fun AddFolderDialog(viewModel: AppViewModel, onDismiss: () -> Unit, onAd
 }
 
 private val LIVE_GREEN = Color(0xFF7BC67E)
+private const val FOLDER_CHATS = 5
+private val CHEVRON_SIZE = 18.dp
+private val CHEVRON_GAP = 4.dp
+private val ICON_SIZE = 20.dp
+
+// A loose chat's icon stands where a folder's icon does: both are at the top level.
+private val ROW_START = 4.dp + CHEVRON_SIZE + CHEVRON_GAP
+
+// The line of a folder's chats runs under the middle of the folder's icon.
+private val FOLDER_ICON_CENTER = ROW_START + ICON_SIZE / 2
