@@ -149,7 +149,7 @@ private fun AgentsCard(viewModel: AppViewModel) {
     }
     Card(stringResource(R.string.home_agents)) {
         if (installed.isEmpty()) Note(stringResource(R.string.home_status_not_installed))
-        Agent.entries.filter { it in installed }.forEach { agent ->
+        Agent.shown.filter { it in installed }.forEach { agent ->
             val v = versions[agent]
             val state = states[agent] ?: AgentUpdateState.Idle
             Column(Modifier.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

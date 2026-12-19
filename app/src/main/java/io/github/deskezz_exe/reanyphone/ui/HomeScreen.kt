@@ -153,7 +153,7 @@ fun HomeScreen(viewModel: AppViewModel) {
                         UpdateBanner(release.version, onClick = viewModel::showUpdates)
                     }
                 }
-                Agent.entries.forEach { agent ->
+                Agent.shown.forEach { agent ->
                     item(key = agent.id) {
                         val isInstalled = agent in installed
                         val status = statusOf(agent, running, state, isInstalled)
@@ -240,6 +240,8 @@ fun HomeScreen(viewModel: AppViewModel) {
                 }
             }
         }
+        val shellOn by viewModel.shellOn.collectAsState()
+        ShellSwitch(shellOn, viewModel.settings::setShell)
     }
 
     if (optimizing) {
@@ -429,6 +431,28 @@ private fun ProgramIcon(name: String) {
 }
 
 /** The agent that runs now, its state and a way to stop it. A tap on the strip opens the agent. */
+/** The switch for the controls around the agents' terminals, at the foot of the home screen. */
+@Composable
+private fun ShellSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
+            .clickable { onChange(!on) }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.shell_switch_title), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(R.string.shell_switch_text),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = onChange)
+    }
+}
+
 @Composable
 private fun AgentStrip(agent: Agent, status: Status, onOpen: () -> Unit, onStop: () -> Unit) {
     Column {

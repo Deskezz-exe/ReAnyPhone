@@ -111,6 +111,7 @@ fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
     var page by remember { mutableStateOf<WebView?>(null) }
     // Whether the keyboard and microphone sit in the page's own bar; OpenCode has one, the others get the app's.
     var inPageBar by remember(agent) { mutableStateOf(agent.pageButtons) }
+    LaunchedEffect(state) { if ((state as? AgentState.Ready)?.terminal == true) inPageBar = false }
     LaunchedEffect(agent) { viewModel.ensureRunning(agent) }
     LifecycleResumeEffect(Unit) {
         viewModel.applyPhoneFiles()
@@ -141,11 +142,11 @@ fun AgentScreen(viewModel: AppViewModel, agent: Agent) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             AgentContent(viewModel, agent, state, input.bridge) {
                 page = it
-                if (it == null) inPageBar = agent.pageButtons
+                if (it == null) inPageBar = agent.pageButtons && (state as? AgentState.Ready)?.terminal != true
             }
         }
         if (!inPageBar || state !is AgentState.Ready) {
-            InputBar(agent.terminal, page, input)
+            InputBar((state as? AgentState.Ready)?.terminal ?: agent.terminal, page, input)
         }
     }
     if (optimizing) {
@@ -283,6 +284,7 @@ internal fun rememberPageInput(viewModel: AppViewModel, page: () -> WebView?): P
  */
 internal class PageBridge {
     var onKeyboard: () -> Unit = {}
+    var onOutput: () -> Unit = {}
     var onMic: () -> Unit = {}
     var onBar: (Boolean) -> Unit = {}
     private val main = Handler(Looper.getMainLooper())
@@ -295,6 +297,12 @@ internal class PageBridge {
     @JavascriptInterface
     fun mic() {
         main.post { onMic() }
+    }
+
+    /** The terminal's program printed something. */
+    @JavascriptInterface
+    fun output() {
+        main.post { onOutput() }
     }
 
     @JavascriptInterface
@@ -330,7 +338,7 @@ internal fun openFirst(context: Context, intents: List<Intent>) {
 }
 
 @Composable
-private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentState, bridge: PageBridge, onPage: (WebView?) -> Unit) {
+internal fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentState, bridge: PageBridge, onPage: (WebView?) -> Unit) {
     val light by viewModel.settings.lightAgentPage.collectAsState()
     when (val s = state) {
         is AgentState.Ready -> {
@@ -342,8 +350,8 @@ private fun AgentContent(viewModel: AppViewModel, agent: Agent, state: AgentStat
                     s.login,
                     closeInBackground = light,
                     bridge = bridge,
-                    pageButtons = agent.pageButtons,
-                    ownTextSize = agent.terminal,
+                    pageButtons = agent.pageButtons && !s.terminal,
+                    ownTextSize = s.terminal,
                     onBack = viewModel::showHome,
                     onPage = onPage,
                 ) {

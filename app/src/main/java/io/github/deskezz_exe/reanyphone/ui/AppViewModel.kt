@@ -14,7 +14,10 @@ import android.os.storage.StorageManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.deskezz_exe.reanyphone.ReAnyPhoneApp
+import io.github.deskezz_exe.reanyphone.agent.AgentLaunch
 import io.github.deskezz_exe.reanyphone.agent.AgentService
+import io.github.deskezz_exe.reanyphone.shell.AgentChat
+import io.github.deskezz_exe.reanyphone.shell.AgentTool
 import io.github.deskezz_exe.reanyphone.install.InstallPlan
 import io.github.deskezz_exe.reanyphone.install.InstallService
 import io.github.deskezz_exe.reanyphone.install.InstallState
@@ -53,6 +56,9 @@ sealed interface Screen {
     data object Updates : Screen
     data class AgentPage(val agent: Agent) : Screen
 
+    /** The agent's terminal with the app's controls around it. */
+    data class Shell(val agent: Agent) : Screen
+
     /** A terminal in Linux: the shell, or a program the user installed. */
     data class Terminal(val target: TerminalTarget) : Screen
 }
@@ -86,6 +92,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     // With every agent removed, the home screen stays, with their icons to install again.
                     agents.isEmpty() && !installer.hasSystem() -> Screen.Setup
                     page is Screen.AgentPage && page.agent !in agents -> Screen.Home
+                    page is Screen.Shell && page.agent !in agents -> Screen.Home
                     else -> page
                 }
             }
@@ -147,19 +154,137 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         page.value = Screen.Updates
     }
 
-    /** Opens [agent]'s page; the agent starts there, or replaces the other one if that runs. */
+    /** Opens [agent]: in the shell when it is on and the agent has a terminal, else on the agent's own page. */
     fun openAgent(agent: Agent) {
+        app.selections.save(Selection(agent, lastSelection?.speech.orEmpty()))
+        page.value = if (settings.shell.value && agent.hasTerminal) Screen.Shell(agent) else Screen.AgentPage(agent)
+    }
+
+    /** Opens [agent]'s own page, without the shell, for this time. */
+    fun openAgentPage(agent: Agent) {
         app.selections.save(Selection(agent, lastSelection?.speech.orEmpty()))
         page.value = Screen.AgentPage(agent)
     }
 
-    /** Starts [agent] unless it runs already. Another running agent stops first: one runs at a time. */
+    /** Starts [agent] for its own page unless it runs already. Another running agent stops first: one runs at a time. */
     fun ensureRunning(agent: Agent) {
         val running = agentServer.agent.value
-        when {
-            running == agent -> Unit
-            running == null -> AgentService.start(app)
-            else -> AgentService.restart(app)
+        val now = agentServer.running.value
+        // An agent the shell started in its terminal shows the same here, unless it has a web page of its own.
+        val same = running == agent && agent.inTerminal(now.shell) == agent.inTerminal(false)
+        if (same) return
+        agentServer.launch = AgentLaunch()
+        start(running)
+    }
+
+    /** Starts [agent] for the shell unless it runs there already, in the folder the shell used last. */
+    fun ensureShell(agent: Agent) {
+        val running = agentServer.agent.value
+        val now = agentServer.running.value
+        if (running == agent && agent.inTerminal(now.shell) == agent.inTerminal(true)) return
+        agentServer.launch = AgentLaunch(cwd = shellFolder(), shell = true)
+        start(running)
+    }
+
+    /** The folder the shell works in now. */
+    fun shellFolder(): String {
+        val now = agentServer.running.value
+        return if (agentServer.agent.value != null && now.shell) now.cwd else settings.shellFolder ?: LinuxPaths.GUEST_WORKSPACE
+    }
+
+    /**
+     * Starts a new chat with [agent] in [cwd]. Returns false when the agent already runs there: the screen then
+     * types the agent's own command for a new chat, which is quicker than starting it again.
+     */
+    fun newChat(agent: Agent, cwd: String): Boolean {
+        val running = agentServer.agent.value
+        val now = agentServer.running.value
+        settings.shellFolder = cwd
+        if (running == agent && now.shell && now.cwd == cwd && agentServer.state.value is AgentState.Ready) {
+            page.value = Screen.Shell(agent)
+            return false
+        }
+        app.selections.save(Selection(agent, lastSelection?.speech.orEmpty()))
+        page.value = Screen.Shell(agent)
+        agentServer.launch = AgentLaunch(cwd = cwd, shell = true)
+        start(running)
+        return true
+    }
+
+    /** Opens [chat] again: its agent starts in the chat's folder and continues it. */
+    fun openChat(chat: AgentChat) {
+        val running = agentServer.agent.value
+        val now = agentServer.running.value
+        app.selections.save(Selection(chat.agent, lastSelection?.speech.orEmpty()))
+        page.value = Screen.Shell(chat.agent)
+        settings.shellFolder = chat.cwd
+        if (running == chat.agent && now.shell && now.resume == chat.id) return
+        agentServer.launch = AgentLaunch(cwd = chat.cwd, resume = chat.id, shell = true)
+        start(running)
+    }
+
+    private fun start(running: Agent?) {
+        if (running == null) AgentService.start(app) else AgentService.restart(app)
+    }
+
+    // The shell's chats and folders
+
+    val shellOn: StateFlow<Boolean> = settings.shell
+    val folders: StateFlow<List<String>> = settings.folders
+    private val _chats = MutableStateFlow<List<AgentChat>>(emptyList())
+
+    /** The chats of every installed agent that the shell shows, newest first. */
+    val chats: StateFlow<List<AgentChat>> = _chats.asStateFlow()
+
+    fun refreshChats() {
+        viewModelScope.launch {
+            _chats.value = app.agentChats.list(installedAgents.value.filter { it.hasTerminal && it.offered }.toSet())
+        }
+    }
+
+    suspend fun agentMcp(agent: Agent, cwd: String): List<AgentTool> = app.agentChats.mcp(agent, cwd)
+
+    suspend fun agentPlugins(agent: Agent): List<AgentTool> = app.agentChats.plugins(agent)
+
+    /** Folders in the workspace the user may add, apart from the ones already added. */
+    suspend fun workspaceFolders(): List<String> = withContext(Dispatchers.IO) {
+        workspace.listFiles().orEmpty()
+            .filter { it.isDirectory && !it.name.startsWith(".") }
+            .map { "${LinuxPaths.GUEST_WORKSPACE}/${it.name}" }
+            .filter { it !in settings.folders.value }
+            .sorted()
+    }
+
+    /** Makes the folder [name] in the workspace, if it is not there, and adds it to the shell's folders. */
+    fun createFolder(name: String): String? {
+        val clean = name.trim().replace('/', '-').takeIf { it.isNotEmpty() && it != "." && it != ".." } ?: return null
+        File(workspace, clean).mkdirs()
+        val path = "${LinuxPaths.GUEST_WORKSPACE}/$clean"
+        settings.addFolder(path)
+        return path
+    }
+
+    fun addFolder(path: String) = settings.addFolder(path)
+
+    fun removeFolder(path: String) = settings.removeFolder(path)
+
+    /**
+     * Copies a file the user picked or pasted into `attachments` of [cwd], where the agent sees it, and returns
+     * its path in Linux.
+     */
+    suspend fun attach(uri: android.net.Uri, cwd: String): String? = withContext(Dispatchers.IO) {
+        val inHome = cwd.startsWith("${LinuxPaths.GUEST_HOME}/")
+        val guestDir = (if (inHome) cwd else LinuxPaths.GUEST_WORKSPACE) + "/attachments"
+        val dir = File(app.paths.userHome, guestDir.removePrefix("${LinuxPaths.GUEST_HOME}/"))
+        try {
+            dir.mkdirs()
+            val file = io.github.deskezz_exe.reanyphone.files.UserFiles.importFrom(app.contentResolver, uri, dir)
+            "$guestDir/${file.name}"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("AppViewModel", "Could not attach $uri", e)
+            null
         }
     }
 
@@ -193,9 +318,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (app.warmedUp) return
         app.warmedUp = true
         viewModelScope.launch { appUpdates.checkDaily() }
-        val agent = lastSelection?.agent ?: return
+        val agent = lastSelection?.agent?.takeIf { it.offered } ?: return
         if (!settings.startOnOpen.value || agentServer.agent.value != null) return
-        if (agent in installer.installedAgents()) AgentService.start(app)
+        if (agent !in installer.installedAgents()) return
+        // Started the way the home screen will open it, so that opening it does not start it again.
+        if (settings.shell.value && agent.hasTerminal) agentServer.launch = AgentLaunch(cwd = shellFolder(), shell = true)
+        AgentService.start(app)
     }
 
     // Speech recognition

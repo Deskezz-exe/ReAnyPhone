@@ -26,6 +26,7 @@ import io.github.deskezz_exe.reanyphone.ui.InstallScreen
 import io.github.deskezz_exe.reanyphone.ui.ReAnyPhoneTheme
 import io.github.deskezz_exe.reanyphone.ui.Screen
 import io.github.deskezz_exe.reanyphone.ui.SettingsScreen
+import io.github.deskezz_exe.reanyphone.ui.ShellScreen
 import io.github.deskezz_exe.reanyphone.ui.SetupScreen
 import io.github.deskezz_exe.reanyphone.ui.TerminalScreen
 import io.github.deskezz_exe.reanyphone.ui.UpdatesScreen
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
                         Screen.Cleanup -> CleanupScreen(viewModel)
                         Screen.Updates -> UpdatesScreen(viewModel)
                         is Screen.AgentPage -> AgentScreen(viewModel, s.agent)
+                        is Screen.Shell -> ShellScreen(viewModel, s.agent)
                         is Screen.Terminal -> TerminalScreen(viewModel, s.target)
                     }
                 }

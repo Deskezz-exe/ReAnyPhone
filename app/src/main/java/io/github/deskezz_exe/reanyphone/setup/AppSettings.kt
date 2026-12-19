@@ -12,6 +12,34 @@ class AppSettings(context: Context) {
     private val _lightAgentPage = MutableStateFlow(preferences.getBoolean(LIGHT_AGENT_PAGE, true))
     private val _startOnOpen = MutableStateFlow(preferences.getBoolean(START_ON_OPEN, true))
     private val _speechModel = MutableStateFlow(preferences.getString(SPEECH_MODEL, null))
+    private val _shell = MutableStateFlow(preferences.getBoolean(SHELL, true))
+    private val _folders = MutableStateFlow(preferences.getStringSet(FOLDERS, emptySet()).orEmpty().sorted())
+
+    /** Show the agents in the shell: their terminal with the app's controls around it. */
+    val shell: StateFlow<Boolean> = _shell.asStateFlow()
+
+    fun setShell(on: Boolean) {
+        preferences.edit { putBoolean(SHELL, on) }
+        _shell.value = on
+    }
+
+    /** The working folders the user keeps chats in, as paths in Linux. */
+    val folders: StateFlow<List<String>> = _folders.asStateFlow()
+
+    fun addFolder(path: String) = setFolders(_folders.value + path)
+
+    fun removeFolder(path: String) = setFolders(_folders.value - path)
+
+    private fun setFolders(list: List<String>) {
+        val unique = list.distinct().sorted()
+        preferences.edit { putStringSet(FOLDERS, unique.toSet()) }
+        _folders.value = unique
+    }
+
+    /** The folder the shell last started an agent in. */
+    var shellFolder: String?
+        get() = preferences.getString(SHELL_FOLDER, null)
+        set(value) = preferences.edit { putString(SHELL_FOLDER, value) }
 
     /** The id of the speech model the user picked for the microphone, or null before the first pick. */
     val speechModel: StateFlow<String?> = _speechModel.asStateFlow()
@@ -53,5 +81,8 @@ class AppSettings(context: Context) {
         const val STARTUP_PREFIX = "startup_ms_"
         const val SPEECH_MODEL = "speech_model"
         const val LAST_UPDATE_CHECK = "last_update_check"
+        const val SHELL = "shell"
+        const val FOLDERS = "shell_folders"
+        const val SHELL_FOLDER = "shell_folder"
     }
 }

@@ -48,6 +48,7 @@ class ReAnyPhoneApp : Application() {
     val terminals by lazy {
         TerminalSessions(this, paths, linux, phoneFiles, jobs, asset = ::asset)
     }
+    val agentChats by lazy { io.github.deskezz_exe.reanyphone.shell.AgentChats(paths, linux) }
     val agentServer by lazy {
         AgentServer(
             paths,
