@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>СЛОЙ — полевой рекордер и микшер для атмосфер</title>
+  <meta name="description" content="Слой — карманный рекордер и микшер для атмосфер. Записывайте звук места, разбирайте его на слои и собирайте собственный звуковой мир.">
+  <meta name="theme-color" content="#E8EEE7">
+  <meta property="og:title" content="СЛОЙ — мир звучит слоями">
+  <meta property="og:description" content="Полевой рекордер и микшер для атмосфер. Запишите место и соберите из него звук.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/og-cover.png">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/unbounded-cyr.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/onest-cyr.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <script src="assets/js/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+
+  <header class="site-header" id="site-header">
+    <div class="wrap site-header__inner">
+      <a class="logo" href="#top" aria-label="Слой — к началу страницы">
+        <svg class="logo__mark" viewBox="0 0 30 28" aria-hidden="true">
+          <rect x="0" y="2" width="21" height="5" rx="1" fill="currentColor"/>
+          <rect x="6" y="11.5" width="24" height="5" rx="1" fill="var(--signal)"/>
+          <rect x="0" y="21" width="17" height="5" rx="1" fill="var(--moss)"/>
+        </svg>
+        <span class="logo__word">СЛОЙ</span>
+      </a>
+
+      <nav class="nav" aria-label="Основная навигация">
+        <a class="nav__link" href="#mixer">Пульт</a>
+        <a class="nav__link" href="#how">Как это работает</a>
+        <a class="nav__link" href="#who">Кому</a>
+        <a class="nav__link" href="#pricing">Тарифы</a>
+        <a class="nav__link" href="#faq">Вопросы</a>
+      </nav>
+
+      <a class="btn btn--dark btn--sm site-header__cta" href="#access">
+        Получить доступ
+        <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg>
+      </a>
+
+      <button class="menu-toggle" id="menu-toggle" type="button" aria-controls="mobile-menu" aria-expanded="false">
+        <span class="menu-toggle__label">Меню</span>
+        <span class="menu-toggle__icon" aria-hidden="true"><span></span><span></span></span>
+      </button>
+    </div>
+  </header>
+
+  <div class="mobile-menu" id="mobile-menu" role="dialog" aria-modal="true" aria-label="Меню сайта" aria-hidden="true">
+    <div class="wrap mobile-menu__inner">
+      <div class="mobile-menu__top">
+        <a class="logo logo--light" href="#top" data-menu-link aria-label="Слой — к началу страницы">
+          <svg class="logo__mark" viewBox="0 0 30 28" aria-hidden="true">
+            <rect x="0" y="2" width="21" height="5" rx="1" fill="currentColor"/>
+            <rect x="6" y="11.5" width="24" height="5" rx="1" fill="var(--signal)"/>
+            <rect x="0" y="21" width="17" height="5" rx="1" fill="var(--moss)"/>
+          </svg>
+          <span class="logo__word">СЛОЙ</span>
+        </a>
+        <button class="mobile-menu__close" id="menu-close" type="button" aria-label="Закрыть меню">
+          Закрыть
+          <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m4.5 4.5 11 11m0-11-11 11"/></svg>
+        </button>
+      </div>
+
+      <nav class="mobile-menu__nav" aria-label="Мобильная навигация">
+        <a href="#mixer" data-menu-link><span>Пульт</span><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg></a>
+        <a href="#how" data-menu-link><span>Как это работает</span><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg></a>
+        <a href="#who" data-menu-link><span>Кому</span><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg></a>
+        <a href="#pricing" data-menu-link><span>Тарифы</span><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg></a>
+        <a href="#faq" data-menu-link><span>Вопросы</span><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg></a>
+        <a href="#access" data-menu-link><span>Получить доступ</span><svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg></a>
+      </nav>
+
+      <div class="mobile-menu__foot">
+        <a href="mailto:hello@sloy.audio">hello@sloy.audio</a>
+        <span>Полевой рекордер · iOS и Android</span>
+      </div>
+    </div>
+  </div>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="wrap">
+        <div class="hero__meta">
+          <span>Полевой рекордер для атмосфер</span>
+          <span class="hero__meta-status"><i class="status-dot" aria-hidden="true"></i>iOS · Android · открытая бета</span>
+        </div>
+
+        <div class="hero__head">
+          <h1 class="hero__title" id="hero-title">
+            <span class="hero__line"><span class="hero__line-inner">Мир звучит</span></span>
+            <span class="hero__line"><span class="hero__line-inner">слоями<span class="hero__dot">.</span></span></span>
+          </h1>
+
+          <div class="hero__aside">
+            <p class="hero__lead">Слой — карманный рекордер и микшер для атмосфер. Запишите дождь по козырьку, гул трамвая и голоса за стеклом — а потом соберите из них звук, которого ещё не было.</p>
+            <div class="hero__actions">
+              <button class="btn btn--signal hero-play" id="hero-play" type="button" aria-label="Включить звук и перейти к пульту">
+                <span class="hero-play__icon hero-play__icon--play" aria-hidden="true">
+                  <svg viewBox="0 0 20 20"><path d="M6 4.2v11.6L16 10 6 4.2Z" fill="currentColor"/></svg>
+                </span>
+                <span class="hero-play__icon hero-play__icon--eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <span id="hero-play-label">Включить пульт</span>
+              </button>
+              <a class="text-link" href="#how">
+                Как это работает
+                <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12m0 0-5-5m5 5 5-5"/></svg>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap">
+        <section class="mixer" id="mixer" aria-labelledby="mixer-preset-name">
+          <div class="mixer__top">
+            <div class="mixer__heading">
+              <span class="mixer__eyebrow"><i class="mixer__live-dot" aria-hidden="true"></i><span id="mixer-state-label">Полевой пульт · 4 слоя</span></span>
+              <strong class="mixer__preset-name" id="mixer-preset-name">Двор после дождя</strong>
+            </div>
+
+            <div class="mixer__presets" role="group" aria-label="Пресеты микса">
+              <button class="preset" type="button" data-preset="yard" aria-pressed="true">Двор после дождя</button>
+              <button class="preset" type="button" data-preset="tram" aria-pressed="false">Ночной трамвай</button>
+              <button class="preset" type="button" data-preset="cafe" aria-pressed="false">Утро в кофейне</button>
+            </div>
+
+            <div class="mixer__transport">
+              <button class="play-btn" id="play-toggle" type="button" aria-label="Включить звук пульта" aria-pressed="false">
+                <svg class="icon icon--play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13L19 12 8.5 5.5Z" fill="currentColor"/></svg>
+                <svg class="icon icon--pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h3.2v14H8V5Zm4.8 0H16v14h-3.2V5Z" fill="currentColor"/></svg>
+              </button>
+              <span class="mixer__time" aria-hidden="true"><span id="time-current">0:00</span> / 0:24</span>
+            </div>
+          </div>
+
+          <div class="mixer__layers" aria-label="Слои звука">
+            <article class="layer layer--rain" data-layer="rain">
+              <div class="layer__head">
+                <span class="layer__num" aria-hidden="true">01</span>
+                <div class="layer__name">
+                  <h3>Дождь по козырьку</h3>
+                  <p>Санкт-Петербург · 18:42</p>
+                </div>
+              </div>
+              <div class="layer__wave" aria-hidden="true">
+                <div class="layer__bars"></div>
+                <div class="layer__played"></div>
+              </div>
+              <div class="layer__ctrl">
+                <div class="layer__fader">
+                  <input class="layer__range" id="vol-rain" type="range" min="0" max="100" step="1" value="82" aria-label="Громкость слоя «Дождь по козырьку»">
+                  <output class="layer__db" for="vol-rain">−3 дБ</output>
+                </div>
+                <button class="layer__mute" type="button" aria-pressed="false" aria-label="Выключить слой «Дождь по козырьку»">
+                  <svg class="icon icon--speaker-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="M15.5 8.8a4.6 4.6 0 0 1 0 6.4M18 6.3a8.1 8.1 0 0 1 0 11.4"/></svg>
+                  <svg class="icon icon--speaker-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+                </button>
+              </div>
+            </article>
+
+            <article class="layer layer--tram" data-layer="tram">
+              <div class="layer__head">
+                <span class="layer__num" aria-hidden="true">02</span>
+                <div class="layer__name">
+                  <h3>Трамвай на повороте</h3>
+                  <p>Нижний Новгород · 21:16</p>
+                </div>
+              </div>
+              <div class="layer__wave" aria-hidden="true">
+                <div class="layer__bars"></div>
+                <div class="layer__played"></div>
+              </div>
+              <div class="layer__ctrl">
+                <div class="layer__fader">
+                  <input class="layer__range" id="vol-tram" type="range" min="0" max="100" step="1" value="28" aria-label="Громкость слоя «Трамвай на повороте»">
+                  <output class="layer__db" for="vol-tram">−17 дБ</output>
+                </div>
+                <button class="layer__mute" type="button" aria-pressed="false" aria-label="Выключить слой «Трамвай на повороте»">
+                  <svg class="icon icon--speaker-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="M15.5 8.8a4.6 4.6 0 0 1 0 6.4M18 6.3a8.1 8.1 0 0 1 0 11.4"/></svg>
+                  <svg class="icon icon--speaker-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+                </button>
+              </div>
+            </article>
+
+            <article class="layer layer--voices" data-layer="voices">
+              <div class="layer__head">
+                <span class="layer__num" aria-hidden="true">03</span>
+                <div class="layer__name">
+                  <h3>Голоса за стеклом</h3>
+                  <p>Москва · 09:05</p>
+                </div>
+              </div>
+              <div class="layer__wave" aria-hidden="true">
+                <div class="layer__bars"></div>
+                <div class="layer__played"></div>
+              </div>
+              <div class="layer__ctrl">
+                <div class="layer__fader">
+                  <input class="layer__range" id="vol-voices" type="range" min="0" max="100" step="1" value="36" aria-label="Громкость слоя «Голоса за стеклом»">
+                  <output class="layer__db" for="vol-voices">−13 дБ</output>
+                </div>
+                <button class="layer__mute" type="button" aria-pressed="false" aria-label="Выключить слой «Голоса за стеклом»">
+                  <svg class="icon icon--speaker-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="M15.5 8.8a4.6 4.6 0 0 1 0 6.4M18 6.3a8.1 8.1 0 0 1 0 11.4"/></svg>
+                  <svg class="icon icon--speaker-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+                </button>
+              </div>
+            </article>
+
+            <article class="layer layer--wind" data-layer="wind">
+              <div class="layer__head">
+                <span class="layer__num" aria-hidden="true">04</span>
+                <div class="layer__name">
+                  <h3>Ветер в арке</h3>
+                  <p>Выборг · 14:30</p>
+                </div>
+              </div>
+              <div class="layer__wave" aria-hidden="true">
+                <div class="layer__bars"></div>
+                <div class="layer__played"></div>
+              </div>
+              <div class="layer__ctrl">
+                <div class="layer__fader">
+                  <input class="layer__range" id="vol-wind" type="range" min="0" max="100" step="1" value="44" aria-label="Громкость слоя «Ветер в арке»">
+                  <output class="layer__db" for="vol-wind">−11 дБ</output>
+                </div>
+                <button class="layer__mute" type="button" aria-pressed="false" aria-label="Выключить слой «Ветер в арке»">
+                  <svg class="icon icon--speaker-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="M15.5 8.8a4.6 4.6 0 0 1 0 6.4M18 6.3a8.1 8.1 0 0 1 0 11.4"/></svg>
+                  <svg class="icon icon--speaker-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4Z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg>
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <div class="mixer__foot">
+            <span>Демо-пульт: звук синтезируется прямо в браузере, без аудиофайлов.</span>
+            <span>Лучше слушать в наушниках</span>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- TICKER -->
+    <div class="ticker" aria-label="Возможности слоя">
+      <div class="ticker__track">
+        <ul class="ticker__list">
+          <li>Запись в один тап</li>
+          <li>WAV 24 бита / 96 кГц</li>
+          <li>GPS · время · погода</li>
+          <li>Слои без лимита</li>
+          <li>Экспорт стемов</li>
+          <li>Работает офлайн</li>
+        </ul>
+        <ul class="ticker__list" aria-hidden="true">
+          <li>Запись в один тап</li>
+          <li>WAV 24 бита / 96 кГц</li>
+          <li>GPS · время · погода</li>
+          <li>Слои без лимита</li>
+          <li>Экспорт стемов</li>
+          <li>Работает офлайн</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- MANIFESTO -->
+    <section class="manifesto section" id="about" aria-labelledby="manifesto-title">
+      <div class="wrap">
+        <div class="section-head" data-reveal>
+          <span class="section-head__label"><span>01</span> Зачем</span>
+          <span class="section-head__note">Полевой журнал · заметка 003</span>
+        </div>
+
+        <div class="manifesto__lead">
+          <h2 class="display manifesto__title" id="manifesto-title" data-reveal>
+            У каждого места<br>есть голос.<br>
+            <span class="manifesto__soft">Мы даём вам<br>его записать.</span>
+          </h2>
+          <div class="manifesto__aside" data-reveal style="--reveal-delay: 120ms">
+            <p>Слой — не библиотека готовых звуков и не генератор. Это полевой инструмент: он помогает услышать место, сохранить его целиком и разобрать на детали, из которых потом получается ваша атмосфера.</p>
+            <p class="manifesto__stamp"><span class="status-dot" aria-hidden="true"></span>Записано там, где вы сейчас</p>
+          </div>
+        </div>
+
+        <div class="principles">
+          <article class="principle" data-reveal>
+            <div class="principle__top">
+              <svg class="icon" viewBox="0 0 32 32" aria-hidden="true">
+                <path d="M16 28s9-7.4 9-15a9 9 0 1 0-18 0c0 7.6 9 15 9 15Z"/>
+                <path d="M11.5 13.5c1.3-2.3 1.3-4.6 0-6.9M16 14.5c1.8-3 1.8-6.2 0-9.2M20.5 13.5c1.3-2.3 1.3-4.6 0-6.9"/>
+              </svg>
+              <span>01 · Слух</span>
+            </div>
+            <h3>Слышите место</h3>
+            <p>Приложение пишет координаты, время и погоду вместе со звуком. Через месяц вы найдёте тот самый дождь во дворе, даже если не помните дату.</p>
+          </article>
+
+          <article class="principle" data-reveal style="--reveal-delay: 100ms">
+            <div class="principle__top">
+              <svg class="icon" viewBox="0 0 32 32" aria-hidden="true">
+                <path d="M4 7.5h17M8 16h20M4 24.5h14"/>
+                <path d="M24 4.5v6M4.5 21v7M19.5 21.5v6"/>
+              </svg>
+              <span>02 · Слои</span>
+            </div>
+            <h3>Думаете слоями</h3>
+            <p>Длинный дубль — не файл на сорок минут, а набор слоёв: дождь, шаги, шум города. Их можно включать, выключать и двигать прямо на месте.</p>
+          </article>
+
+          <article class="principle" data-reveal style="--reveal-delay: 200ms">
+            <div class="principle__top">
+              <svg class="icon" viewBox="0 0 32 32" aria-hidden="true">
+                <path d="M16 4v17m0 0-6-6m6 6 6-6M5 22v5.5h22V22"/>
+              </svg>
+              <span>03 · Выход</span>
+            </div>
+            <h3>Забираете с собой</h3>
+            <p>Экспорт в WAV 24 бита / 96 кГц, отдельные стемы или весь проект. Без водяных знаков и привязки к нашему редактору.</p>
+          </article>
+        </div>
+
+        <div class="manifesto__record" data-reveal aria-label="Пример записи в приложении">
+          <span class="manifesto__rec"><i class="status-dot" aria-hidden="true"></i>Запись 0412</span>
+          <span>Санкт-Петербург · 18:42</span>
+          <span class="manifesto__record-wave" aria-hidden="true">
+            <span class="mini-wave" data-wave="7" data-bars="34"></span>
+          </span>
+          <span>00:42:17</span>
+          <span>59.9343° N · 30.3061° E</span>
+          <span>+12° · дождь</span>
+          <span>96 кГц / 24 бита</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section class="how section section--dark" id="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="section-head section-head--dark" data-reveal>
+          <span class="section-head__label"><span>02</span> Как это работает</span>
+          <span class="section-head__note">Три действия · без инструкций</span>
+        </div>
+
+        <div class="section-intro section-intro--dark">
+          <h2 class="display" id="how-title" data-reveal>Три действия<br>до своей атмосферы.</h2>
+          <p data-reveal style="--reveal-delay: 120ms">Никаких плагинов, пресетов и часов, проведённых в мануале. Всё, что нужно, уже лежит в кармане.</p>
+        </div>
+
+        <div class="how__grid">
+          <div class="how__content" data-reveal>
+            <div class="how__tabs" role="tablist" aria-label="Как работает Слой" aria-orientation="vertical" data-orientation="vertical">
+              <button class="step is-active" id="step-tab-0" type="button" role="tab" aria-selected="true" aria-controls="step-panel-0" tabindex="0">
+                <span class="step__num">01</span>
+                <span class="step__title">Слушайте</span>
+                <span class="step__arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="step" id="step-tab-1" type="button" role="tab" aria-selected="false" aria-controls="step-panel-1" tabindex="-1">
+                <span class="step__num">02</span>
+                <span class="step__title">Разбирайте</span>
+                <span class="step__arrow" aria-hidden="true">→</span>
+              </button>
+              <button class="step" id="step-tab-2" type="button" role="tab" aria-selected="false" aria-controls="step-panel-2" tabindex="-1">
+                <span class="step__num">03</span>
+                <span class="step__title">Собирайте</span>
+                <span class="step__arrow" aria-hidden="true">→</span>
+              </button>
+            </div>
+
+            <div class="how__panels">
+              <div class="step-panel is-active" id="step-panel-0" role="tabpanel" aria-labelledby="step-tab-0" tabindex="0">
+                <p>Откройте запись одним касанием. Слой показывает уровень, заряд и свободное место, а ещё заранее предупреждает, если ветер забивает микрофон.</p>
+                <span class="step-panel__note">WAV 24/96 · GPS · погода · компас</span>
+              </div>
+              <div class="step-panel" id="step-panel-1" role="tabpanel" aria-labelledby="step-tab-1" tabindex="0" aria-hidden="true" inert>
+                <p>Прямо в телефоне режьте дубль на слои, убирайте лишнее и подписывайте: «вот этот трамвай», «дождь с 04:12». Ничего не нужно носить в ноутбук.</p>
+                <span class="step-panel__note">резка · метки · названия · отмена действий</span>
+              </div>
+              <div class="step-panel" id="step-panel-2" role="tabpanel" aria-labelledby="step-tab-2" tabindex="0" aria-hidden="true" inert>
+                <p>Микшируйте слои в приложении или забирайте стемами в любимый редактор. Ваша атмосфера остаётся вашей: используйте её в фильмах, подкастах и треках без ограничений.</p>
+                <span class="step-panel__note">микс · стемы · экспорт WAV 24/96 · метаданные</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="how__visual" data-reveal style="--reveal-delay: 140ms">
+            <div class="how__slab" aria-hidden="true"></div>
+            <div class="phone" aria-hidden="true">
+              <div class="phone__screen">
+                <span class="phone__island"></span>
+                <div class="phone__status">
+                  <span>9:41</span>
+                  <svg viewBox="0 0 46 12" aria-hidden="true">
+                    <rect x="0" y="7" width="3" height="5" rx="0.5" fill="currentColor"/>
+                    <rect x="5" y="5" width="3" height="7" rx="0.5" fill="currentColor"/>
+                    <rect x="10" y="3" width="3" height="9" rx="0.5" fill="currentColor"/>
+                    <rect x="15" y="1" width="3" height="11" rx="0.5" fill="currentColor"/>
+                    <path d="M25.5 4.2a5 5 0 0 1 6 0M27 6.6a2.6 2.6 0 0 1 3 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+                    <circle cx="28.5" cy="9" r="1" fill="currentColor"/>
+                    <rect x="34" y="1.5" width="10" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/>
+                    <rect x="36" y="3.5" width="6" height="5" rx="0.8" fill="currentColor"/>
+                    <rect x="45" y="4.5" width="1" height="3" rx="0.5" fill="currentColor"/>
+                  </svg>
+                </div>
+
+                <div class="phone__screens">
+                  <!-- Screen 1: record -->
+                  <div class="screen screen--rec is-active" data-screen="0">
+                    <div class="app-bar">
+                      <span class="app-bar__brand">
+                        <svg viewBox="0 0 30 28" aria-hidden="true"><rect x="0" y="2" width="21" height="5" rx="1" fill="currentColor"/><rect x="6" y="11.5" width="24" height="5" rx="1" fill="var(--signal)"/><rect x="0" y="21" width="17" height="5" rx="1" fill="var(--pine)"/></svg>
+                        СЛОЙ
+                      </span>
+                      <span class="app-bar__tag">Поле</span>
+                    </div>
+
+                    <div class="rec__status"><i class="rec__dot"></i>Идёт запись <span>00:04:12</span></div>
+                    <h3 class="rec__place">Двор на Малой Бронной</h3>
+                    <p class="rec__meta">55.7369° N · 37.5894° E<br>+8° · после дождя · ветер 2 м/с</p>
+
+                    <div class="rec__visual">
+                      <div class="mini-wave mini-wave--rec" data-wave="12" data-bars="46"></div>
+                      <span class="rec__playhead"></span>
+                    </div>
+                    <div class="rec__scale"><span>00:00</span><span>−12 дБ</span><span>04:12</span></div>
+
+                    <div class="rec__levels">
+                      <span class="rec__levels-label">Уровень</span>
+                      <span class="rec__meter" aria-hidden="true"><i style="--w:42%"></i><i style="--w:68%"></i><i style="--w:54%"></i><i style="--w:86%"></i><i style="--w:61%"></i><i style="--w:38%"></i><i style="--w:22%"></i><i style="--w:12%"></i></span>
+                      <span class="rec__levels-val">−6 дБ</span>
+                    </div>
+
+                    <div class="rec__controls">
+                      <span class="rec__btn rec__btn--ghost">Флаг</span>
+                      <span class="rec__btn rec__btn--main"><svg viewBox="0 0 24 24"><path d="M8 5h3.2v14H8V5Zm4.8 0H16v14h-3.2V5Z" fill="currentColor"/></svg></span>
+                      <span class="rec__btn rec__btn--ghost">Стоп</span>
+                    </div>
+                    <p class="rec__hint">Пишем без потерь · 24 бита / 96 кГц</p>
+                  </div>
+
+                  <!-- Screen 2: split -->
+                  <div class="screen screen--split" data-screen="1">
+                    <div class="app-bar">
+                      <span class="app-bar__brand">
+                        <svg viewBox="0 0 30 28" aria-hidden="true"><rect x="0" y="2" width="21" height="5" rx="1" fill="currentColor"/><rect x="6" y="11.5" width="24" height="5" rx="1" fill="var(--signal)"/><rect x="0" y="21" width="17" height="5" rx="1" fill="var(--pine)"/></svg>
+                        СЛОЙ
+                      </span>
+                      <span class="app-bar__tag">Поле</span>
+                    </div>
+
+                    <h3 class="split__place">Двор на Малой Бронной</h3>
+                    <p class="split__meta">дубль 04 · 12:48 · выделено 00:08:36</p>
+
+                    <div class="split__wave">
+                      <div class="mini-wave mini-wave--split" data-wave="24" data-bars="44"></div>
+                      <span class="split__selection"></span>
+                      <span class="split__handle split__handle--l"></span>
+                      <span class="split__handle split__handle--r"></span>
+                    </div>
+                    <div class="split__scale"><span>03:10</span><span>04:12</span><span>12:48</span></div>
+
+                    <div class="split__layers">
+                      <div class="split__layer">
+                        <i style="--tone: var(--pine)"></i>
+                        <div><strong>Дождь по козырьку</strong><span>00:00–12:48</span></div>
+                        <em>12:48</em>
+                      </div>
+                      <div class="split__layer">
+                        <i style="--tone: var(--signal)"></i>
+                        <div><strong>Шаги по лужам</strong><span>01:18–04:02</span></div>
+                        <em>02:44</em>
+                      </div>
+                      <div class="split__layer">
+                        <i style="--tone: var(--moss)"></i>
+                        <div><strong>Голоса у подъезда</strong><span>06:40–12:48</span></div>
+                        <em>06:08</em>
+                      </div>
+                    </div>
+
+                    <div class="split__action">
+                      <span>Собрать 3 слоя</span>
+                      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg>
+                    </div>
+                  </div>
+
+                  <!-- Screen 3: mix -->
+                  <div class="screen screen--mix" data-screen="2">
+                    <div class="app-bar">
+                      <span class="app-bar__brand">
+                        <svg viewBox="0 0 30 28" aria-hidden="true"><rect x="0" y="2" width="21" height="5" rx="1" fill="currentColor"/><rect x="6" y="11.5" width="24" height="5" rx="1" fill="var(--signal)"/><rect x="0" y="21" width="17" height="5" rx="1" fill="var(--pine)"/></svg>
+                        СЛОЙ
+                      </span>
+                      <span class="app-bar__tag">Поле</span>
+                    </div>
+
+                    <h3 class="split__place">Утро во дворе</h3>
+                    <p class="split__meta">микс · 4 слоя · 00:24</p>
+
+                    <div class="mix__stack">
+                      <div class="mix__strip" style="--tone: var(--pine); --fg: var(--fog); --w: 94%">
+                        <span>Дождь по козырьку</span>
+                        <i class="mix__meter"><b style="--level: 78%"></b></i>
+                        <em>−3</em>
+                      </div>
+                      <div class="mix__strip is-off" style="--tone: var(--signal); --fg: var(--deep); --w: 88%">
+                        <span>Трамвай на повороте</span>
+                        <i class="mix__meter"><b style="--level: 26%"></b></i>
+                        <em>−17</em>
+                      </div>
+                      <div class="mix__strip" style="--tone: var(--moss); --fg: var(--pine); --w: 92%">
+                        <span>Голоса за стеклом</span>
+                        <i class="mix__meter"><b style="--level: 64%"></b></i>
+                        <em>−6</em>
+                      </div>
+                      <div class="mix__strip" style="--tone: var(--mist); --fg: var(--pine); --w: 84%">
+                        <span>Ветер в арке</span>
+                        <i class="mix__meter"><b style="--level: 48%"></b></i>
+                        <em>−10</em>
+                      </div>
+                    </div>
+
+                    <div class="mix__master">
+                      <div class="mix__master-top"><span>Мастер</span><span>0:12 / 0:24</span></div>
+                      <div class="mix__progress"><i></i><b></b></div>
+                    </div>
+
+                    <div class="mix__export">
+                      <span>Экспорт WAV 24/96</span>
+                      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10m0 0-4-4m4 4 4-4M4 16.5h12"/></svg>
+                    </div>
+                    <p class="mix__note">3 стема · без водяных знаков</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUDIENCE -->
+    <section class="audience section" id="who" aria-labelledby="who-title">
+      <div class="wrap">
+        <div class="section-head" data-reveal>
+          <span class="section-head__label"><span>03</span> Кому</span>
+          <span class="section-head__note">Режиссёры · подкастеры · композиторы</span>
+        </div>
+
+        <div class="section-intro">
+          <h2 class="display" id="who-title" data-reveal>Для тех, кто отвечает<br>за атмосферу.</h2>
+          <p data-reveal style="--reveal-delay: 120ms">Слой пригодится, когда нужен звук, которого нет в стоке, — потому что он есть только у вас.</p>
+        </div>
+
+        <div class="audience__list">
+          <article class="audience__row" data-reveal>
+            <span class="audience__index">01</span>
+            <h3 class="audience__role">Режиссёрам документального кино</h3>
+            <p class="audience__text">Город, дом, цех или лес: записать атмосферу до приезда группы и привезти её на монтаж.</p>
+            <span class="audience__tag">Атмосферные дорожки · интершум</span>
+          </article>
+          <article class="audience__row" data-reveal style="--reveal-delay: 80ms">
+            <span class="audience__index">02</span>
+            <h3 class="audience__role">Подкастерам и аудиодокументалистам</h3>
+            <p class="audience__text">Собирать звуковые портреты героев и мест, а не покупать «шум кофейни № 4».</p>
+            <span class="audience__tag">Интершум · звуковые вставки</span>
+          </article>
+          <article class="audience__row" data-reveal style="--reveal-delay: 160ms">
+            <span class="audience__index">03</span>
+            <h3 class="audience__role">Композиторам и саунд-дизайнерам</h3>
+            <p class="audience__text">Набирать собственную палитру — от скрипа качелей до гула моста — и раскладывать её по стемам.</p>
+            <span class="audience__tag">Стемы · текстуры · слои</span>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRICING -->
+    <section class="pricing section" id="pricing" aria-labelledby="pricing-title">
+      <div class="wrap">
+        <div class="section-head" data-reveal>
+          <span class="section-head__label"><span>04</span> Тарифы</span>
+          <span class="section-head__note">Оплата через App Store и Google Play</span>
+        </div>
+
+        <div class="section-intro">
+          <h2 class="display" id="pricing-title" data-reveal>Платите за инструмент,<br>а не за воздух.</h2>
+          <p data-reveal style="--reveal-delay: 120ms">Записи остаются вашими на любом тарифе. Подписку можно отменить в пару касаний, а экспортированные файлы продолжат работать.</p>
+        </div>
+
+        <div class="pricing__bar" data-reveal>
+          <p>Цены действуют после выхода из беты. Участникам беты «Поле» открыто бесплатно до конца тестирования.</p>
+          <div class="billing" role="group" aria-label="Период оплаты">
+            <button class="billing__btn is-active" type="button" data-billing="monthly" aria-pressed="true">Помесячно</button>
+            <button class="billing__btn" type="button" data-billing="annual" aria-pressed="false">На год <span>−20%</span></button>
+          </div>
+        </div>
+
+        <div class="plans">
+          <article class="plan plan--trial" data-plan="trial" data-reveal>
+            <div class="plan__top">
+              <h3 class="plan__name">Проба</h3>
+              <p class="plan__desc">Для первого десятка атмосфер и спокойного знакомства.</p>
+            </div>
+            <div class="plan__price">
+              <span class="plan__amount"><span data-price="trial">0</span> ₽</span>
+              <span class="plan__period">навсегда</span>
+            </div>
+            <p class="plan__billing" data-billing-note="trial">Без карты и пробного периода</p>
+            <ul class="plan__features">
+              <li>До 12 часов записей</li>
+              <li>До 3 слоёв в одном проекте</li>
+              <li>WAV 24 бита / 48 кГц</li>
+              <li>Экспорт без водяных знаков</li>
+            </ul>
+            <button class="btn btn--ghost plan__cta" type="button" data-choose-plan="trial">
+              Начать с «Пробы»
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg>
+            </button>
+          </article>
+
+          <article class="plan plan--featured" data-plan="field" data-reveal style="--reveal-delay: 100ms">
+            <div class="plan__flag">Для регулярной работы</div>
+            <div class="plan__top">
+              <h3 class="plan__name">Поле</h3>
+              <p class="plan__desc">Для режиссёров, подкастеров и всех, кто записывает каждую неделю.</p>
+            </div>
+            <div class="plan__price">
+              <span class="plan__amount"><span data-price="field">349</span> ₽</span>
+              <span class="plan__period">в месяц</span>
+            </div>
+            <p class="plan__billing" data-billing-note="field">при оплате за месяц</p>
+            <ul class="plan__features">
+              <li>Записи и слои без лимита</li>
+              <li>WAV 24 бита / 96 кГц и стемы</li>
+              <li>GPS-метки, погода и поиск по месту</li>
+              <li>Синхронизация между устройствами</li>
+              <li>Коммерческое использование</li>
+            </ul>
+            <button class="btn btn--signal plan__cta" type="button" data-choose-plan="field">
+              Выбрать «Поле»
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg>
+            </button>
+          </article>
+
+          <article class="plan plan--studio" data-plan="studio" data-reveal style="--reveal-delay: 200ms">
+            <div class="plan__top">
+              <h3 class="plan__name">Студия</h3>
+              <p class="plan__desc">Для команд, которые собирают общую звуковую библиотеку.</p>
+            </div>
+            <div class="plan__price">
+              <span class="plan__amount"><span data-price="studio">890</span> ₽</span>
+              <span class="plan__period">в месяц</span>
+            </div>
+            <p class="plan__billing" data-billing-note="studio">при оплате за месяц</p>
+            <ul class="plan__features">
+              <li>Всё из тарифа «Поле»</li>
+              <li>Общая библиотека до 5 человек</li>
+              <li>Роли и права на проекты</li>
+              <li>Приоритетная поддержка</li>
+              <li>Экспорт с метаданными</li>
+            </ul>
+            <button class="btn btn--ghost plan__cta" type="button" data-choose-plan="studio">
+              Выбрать «Студию»
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg>
+            </button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="faq section" id="faq" aria-labelledby="faq-title">
+      <div class="wrap">
+        <div class="section-head" data-reveal>
+          <span class="section-head__label"><span>05</span> Вопросы</span>
+          <span class="section-head__note">Коротко о важном</span>
+        </div>
+
+        <div class="faq__grid">
+          <div class="faq__intro" data-reveal>
+            <h2 class="display" id="faq-title">Коротко<br>о важном.</h2>
+            <p>Не нашли ответ? Напишите на <a href="mailto:hello@sloy.audio">hello@sloy.audio</a> — отвечает команда продукта, а не бот.</p>
+          </div>
+
+          <div class="faq__list" data-reveal style="--reveal-delay: 100ms">
+            <div class="faq__item is-open">
+              <h3>
+                <button class="faq__trigger" id="faq-trigger-1" type="button" aria-expanded="true" aria-controls="faq-panel-1">
+                  <span>Когда откроется доступ?</span>
+                  <span class="faq__icon" aria-hidden="true"></span>
+                </button>
+              </h3>
+              <div class="faq__answer" id="faq-panel-1" role="region" aria-labelledby="faq-trigger-1">
+                <div class="faq__answer-inner">
+                  <p>Бета уже идёт на iOS и Android. Приглашения отправляем волнами раз в неделю. Оставьте почту — и мы напишем, когда для вас найдётся место.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="faq__item">
+              <h3>
+                <button class="faq__trigger" id="faq-trigger-2" type="button" aria-expanded="false" aria-controls="faq-panel-2">
+                  <span>Чем это отличается от диктофона?</span>
+                  <span class="faq__icon" aria-hidden="true"></span>
+                </button>
+              </h3>
+              <div class="faq__answer" id="faq-panel-2" role="region" aria-labelledby="faq-trigger-2" aria-hidden="true" inert>
+                <div class="faq__answer-inner">
+                  <p>Диктофон хранит файл. Слой хранит место: координаты, время, погоду и разбивку на слои, из которых можно сразу собрать микс или выгрузить их по отдельности.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="faq__item">
+              <h3>
+                <button class="faq__trigger" id="faq-trigger-3" type="button" aria-expanded="false" aria-controls="faq-panel-3">
+                  <span>Можно ли использовать записи в коммерческих проектах?</span>
+                  <span class="faq__icon" aria-hidden="true"></span>
+                </button>
+              </h3>
+              <div class="faq__answer" id="faq-panel-3" role="region" aria-labelledby="faq-trigger-3" aria-hidden="true" inert>
+                <div class="faq__answer-inner">
+                  <p>Да. Всё, что вы записали и собрали, остаётся вашим на «Пробе», «Поле» и «Студии». Мы не претендуем на права и не добавляем водяные знаки.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="faq__item">
+              <h3>
+                <button class="faq__trigger" id="faq-trigger-4" type="button" aria-expanded="false" aria-controls="faq-panel-4">
+                  <span>Что с моими записями и приватностью?</span>
+                  <span class="faq__icon" aria-hidden="true"></span>
+                </button>
+              </h3>
+              <div class="faq__answer" id="faq-panel-4" role="region" aria-labelledby="faq-trigger-4" aria-hidden="true" inert>
+                <div class="faq__answer-inner">
+                  <p>Записи лежат на устройстве. Синхронизация в облаке — по желанию, с шифрованием на устройстве. Мы не продаём данные и не обучаем на ваших файлах модели.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="faq__item">
+              <h3>
+                <button class="faq__trigger" id="faq-trigger-5" type="button" aria-expanded="false" aria-controls="faq-panel-5">
+                  <span>Можно перенести звук в мой редактор?</span>
+                  <span class="faq__icon" aria-hidden="true"></span>
+                </button>
+              </h3>
+              <div class="faq__answer" id="faq-panel-5" role="region" aria-labelledby="faq-trigger-5" aria-hidden="true" inert>
+                <div class="faq__answer-inner">
+                  <p>Да: WAV 24 бита / 96 кГц, отдельные стемы или архив проекта с метаданными. Импорт WAV есть в любом редакторе — от бесплатного до профессионального.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="faq__item">
+              <h3>
+                <button class="faq__trigger" id="faq-trigger-6" type="button" aria-expanded="false" aria-controls="faq-panel-6">
+                  <span>Пульт на сайте — это настоящий звук?</span>
+                  <span class="faq__icon" aria-hidden="true"></span>
+                </button>
+              </h3>
+              <div class="faq__answer" id="faq-panel-6" role="region" aria-labelledby="faq-trigger-6" aria-hidden="true" inert>
+                <div class="faq__answer-inner">
+                  <p>Звук в демо-пульте синтезируется прямо в браузере: это живая иллюстрация идеи слоёв. В приложении вы работаете с настоящими записями микрофона — такими же, как в вашем дворе.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACCESS -->
+    <section class="access" id="access" aria-labelledby="access-title">
+      <div class="wrap access__grid">
+        <div class="access__copy" data-reveal>
+          <div class="section-head section-head--ink">
+            <span class="section-head__label"><span>06</span> Доступ</span>
+            <span class="section-head__note">Открытая бета · iOS и Android</span>
+          </div>
+          <h2 class="display access__title" id="access-title">Включите<br>запись<span>.</span></h2>
+          <p class="access__lead">Оставьте почту — пришлём приглашение в бету и короткую инструкцию, как собрать первый слой за четыре минуты.</p>
+        </div>
+
+        <div class="access__panel" data-reveal style="--reveal-delay: 120ms">
+          <div class="access__panel-top">
+            <span>Приглашение в бету</span>
+            <span class="access__panel-status"><i class="status-dot status-dot--signal" aria-hidden="true"></i>Набор открыт</span>
+          </div>
+
+          <form class="access__form" id="access-form" novalidate>
+            <label class="access__label" for="email">Почта для приглашения</label>
+            <input class="access__input" id="email" name="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.ru" required aria-describedby="email-error email-note access-summary">
+            <p class="access__error" id="email-error" role="alert" hidden></p>
+            <button class="btn btn--signal access__submit" type="submit">
+              <span>Получить доступ</span>
+              <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg>
+            </button>
+            <p class="access__summary" id="access-summary">Выбран тариф: Поле · 349 ₽/мес</p>
+            <p class="access__note" id="email-note">Одно письмо с приглашением. Без рассылок и передачи адреса третьим лицам.</p>
+          </form>
+
+          <div class="access__success" id="access-success" role="status" tabindex="-1" hidden>
+            <span class="access__success-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+            </span>
+            <h3>Вы в списке.</h3>
+            <p>Приглашение отправим на <strong id="success-email">name@example.ru</strong>, когда откроется следующая волна доступа.</p>
+            <p class="access__success-summary" id="success-summary">Тариф: Поле · 349 ₽/мес</p>
+            <button class="access__reset" id="access-reset" type="button">Указать другую почту</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer__top">
+        <div class="footer__brand">
+          <a class="logo logo--light" href="#top" aria-label="Слой — к началу страницы">
+            <svg class="logo__mark" viewBox="0 0 30 28" aria-hidden="true">
+              <rect x="0" y="2" width="21" height="5" rx="1" fill="currentColor"/>
+              <rect x="6" y="11.5" width="24" height="5" rx="1" fill="var(--signal)"/>
+              <rect x="0" y="21" width="17" height="5" rx="1" fill="var(--moss)"/>
+            </svg>
+            <span class="logo__word">СЛОЙ</span>
+          </a>
+          <p class="footer__tagline">Слышно, где вы были.</p>
+          <p class="footer__about">Карманный рекордер и микшер для атмосфер. iOS и Android.</p>
+        </div>
+
+        <nav class="footer__nav" aria-label="Навигация в подвале">
+          <span class="footer__title">На странице</span>
+          <a href="#mixer">Пульт</a>
+          <a href="#how">Как это работает</a>
+          <a href="#who">Кому</a>
+          <a href="#pricing">Тарифы</a>
+          <a href="#faq">Вопросы</a>
+        </nav>
+
+        <div class="footer__contact">
+          <span class="footer__title">Написать</span>
+          <a href="mailto:hello@sloy.audio">hello@sloy.audio</a>
+          <p>Отвечаем по будням до 19:00 МСК.</p>
+          <a class="footer__access-link" href="#access">
+            Получить доступ
+            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 15.5 15.5 4.5M7 4.5h8.5V13"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <div class="footer__bottom">
+        <span>© 2026 Слой. Все записи принадлежат тем, кто их сделал.</span>
+        <span>Сделано из внимания к деталям.</span>
+      </div>
+    </div>
+    <div class="footer__wordmark" aria-hidden="true">СЛОЙ</div>
+  </footer>
+</body>
+</html>
