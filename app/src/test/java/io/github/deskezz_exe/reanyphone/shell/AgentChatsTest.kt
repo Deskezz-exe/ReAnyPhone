@@ -25,6 +25,26 @@ class AgentChatsTest {
     }
 
     @Test
+    fun openCodeChatsOfEveryFolderCountOnce() {
+        val output = """
+            [{"id": "a", "title": "Hello", "updated": 5, "directory": "/root/workspace"}]
+            --reanyphone-end--
+            Some note the command printed
+            [
+              {"id": "b", "title": "Cut the video\nmore", "updated": 9, "directory": "/root/workspace/монтаж"},
+              {"id": "a", "title": "Hello", "updated": 5, "directory": "/root/workspace"}
+            ]
+            --reanyphone-end--
+            --reanyphone-end--
+        """.trimIndent()
+        val chats = AgentChats.openCodeLists(output)
+        assertEquals(listOf("a", "b"), chats.map { it.id })
+        assertEquals("/root/workspace/монтаж", chats[1].cwd)
+        assertEquals("Cut the video", chats[1].title)
+        assertTrue(chats.all { it.agent == Agent.OpenCode })
+    }
+
+    @Test
     fun theShellShowsTerminalsOfAgentsThatHaveThem() {
         assertTrue(Agent.OpenCode.inTerminal(shell = true))
         assertFalse(Agent.OpenCode.inTerminal(shell = false))

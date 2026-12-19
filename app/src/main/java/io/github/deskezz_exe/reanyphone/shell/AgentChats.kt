@@ -28,12 +28,12 @@ class AgentChats(private val paths: LinuxPaths, private val linux: LinuxEnvironm
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val home get() = paths.userHome
 
-    /** Every chat of [agents], newest first. */
-    suspend fun list(agents: Set<Agent>): List<AgentChat> = withContext(Dispatchers.IO) {
+    /** Every chat of [agents], newest first. [folders] are the user's working folders, where chats are too. */
+    suspend fun list(agents: Set<Agent>, folders: List<String> = emptyList()): List<AgentChat> = withContext(Dispatchers.IO) {
         buildList {
             if (Agent.ClaudeCode in agents) addAll(safe { claudeChats() })
             if (Agent.Codex in agents) addAll(safe { codexChats() })
-            if (Agent.OpenCode in agents) addAll(safe { openCodeChats() })
+            if (Agent.OpenCode in agents) addAll(safe { openCodeChats(folders) })
         }.sortedByDescending { it.updated }
     }
 
@@ -107,29 +107,18 @@ class AgentChats(private val paths: LinuxPaths, private val linux: LinuxEnvironm
         }
     }
 
-    /** OpenCode keeps chats in a database; its own command lists them. */
-    private suspend fun openCodeChats(): List<AgentChat> {
+    /**
+     * OpenCode keeps chats in a database; its own command lists them, but only those of the folder it is
+     * asked in. So it is asked in the workspace and in each working folder.
+     */
+    private suspend fun openCodeChats(folders: List<String>): List<AgentChat> {
+        val places = (listOf(LinuxPaths.GUEST_WORKSPACE) + folders).distinct()
+        val script = places.joinToString("; ") { place ->
+            "(cd ${quote(place)} 2>/dev/null && opencode session list --format json --max-count $MAX_CHATS 2>/dev/null); echo $OPENCODE_END"
+        }
         val output = StringBuilder()
-        linux.run("cd ${LinuxPaths.GUEST_WORKSPACE} && opencode session list --format json --max-count $MAX_CHATS 2>/dev/null") {
-            output.appendLine(it)
-        }
-        val text = output.toString()
-        val start = text.indexOf('[')
-        val end = text.lastIndexOf(']')
-        if (start < 0 || end < start) return emptyList()
-        val list = runCatching { json.parseToJsonElement(text.substring(start, end + 1)) as? JsonArray }.getOrNull() ?: return emptyList()
-        return list.mapNotNull { element ->
-            val session = element as? JsonObject ?: return@mapNotNull null
-            val id = session.text("id") ?: return@mapNotNull null
-            val updated = (session["updated"] as? JsonPrimitive)?.longOrNull ?: 0L
-            AgentChat(
-                Agent.OpenCode,
-                id,
-                shorten(session.text("title") ?: id),
-                session.text("directory") ?: LinuxPaths.GUEST_WORKSPACE,
-                updated,
-            )
-        }
+        linux.run(script) { output.appendLine(it) }
+        return openCodeLists(output.toString())
     }
 
     private fun parse(line: String): JsonObject? =
@@ -150,16 +139,40 @@ class AgentChats(private val paths: LinuxPaths, private val linux: LinuxEnvironm
             !trimmed.startsWith("Caveat:")
     }
 
-    private fun shorten(text: String): String {
-        val line = text.trim().lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim()
-        return if (line.length > TITLE_LENGTH) line.take(TITLE_LENGTH - 1).trimEnd() + "…" else line
-    }
-
-    private fun JsonObject.text(name: String) = (this[name] as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.flag(name: String) = (this[name] as? JsonPrimitive)?.booleanOrNull
 
     companion object {
         private const val TAG = "AgentChats"
+        private const val OPENCODE_END = "--reanyphone-end--"
+        private val listJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+        private fun JsonObject.text(name: String) = (this[name] as? JsonPrimitive)?.contentOrNull
+        private fun quote(text: String) = "'" + text.replace("'", "'\\''") + "'"
+
+        /** OpenCode's chats from the lists its command printed, one after another; a chat in two lists counts once. */
+        private fun shorten(text: String): String {
+            val line = text.trim().lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim()
+            return if (line.length > TITLE_LENGTH) line.take(TITLE_LENGTH - 1).trimEnd() + "…" else line
+        }
+
+        fun openCodeLists(output: String): List<AgentChat> = output.split(OPENCODE_END).flatMap { part ->
+            val start = part.indexOf('[')
+            val end = part.lastIndexOf(']')
+            if (start < 0 || end < start) return@flatMap emptyList()
+            val list = runCatching { listJson.parseToJsonElement(part.substring(start, end + 1)) as? JsonArray }.getOrNull()
+            list.orEmpty().mapNotNull { element ->
+                val session = element as? JsonObject ?: return@mapNotNull null
+                val id = session.text("id") ?: return@mapNotNull null
+                val updated = (session["updated"] as? JsonPrimitive)?.longOrNull ?: 0L
+                AgentChat(
+                    Agent.OpenCode,
+                    id,
+                    shorten(session.text("title") ?: id),
+                    session.text("directory") ?: LinuxPaths.GUEST_WORKSPACE,
+                    updated,
+                )
+            }
+        }.distinctBy { it.id }
         private const val MAX_CHATS = 100
         private const val HEAD_LINES = 60
         private const val TITLE_LENGTH = 80

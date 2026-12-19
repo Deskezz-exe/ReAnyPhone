@@ -276,7 +276,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshChats() {
         viewModelScope.launch {
-            _chats.value = app.agentChats.list(installedAgents.value.filter { it.hasTerminal && it.offered }.toSet())
+            _chats.value = app.agentChats.list(installedAgents.value.filter { it.hasTerminal && it.offered }.toSet(), folders.value)
         }
     }
 
