@@ -258,6 +258,7 @@ private fun ProcessRow(process: AppProcess, stopping: Boolean, onAction: () -> U
 fun BackgroundSteps(context: Context, background: BackgroundWork, visits: Int) {
     // Read again whenever the user comes back from a system page.
     val battery = remember(visits) { background.batteryUnrestricted }
+    val autostart = remember(visits) { background.autostartAllowed }
     val childLimitOff = remember(visits) { background.childProcessLimitOff }
     val developerOptions = remember(visits) { background.developerOptionsOn }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -270,9 +271,15 @@ fun BackgroundSteps(context: Context, background: BackgroundWork, visits: Int) {
         if (background.hasAutostartSetting) {
             Step(
                 title = stringResource(R.string.background_autostart),
-                text = stringResource(R.string.background_autostart_text),
-                done = null,
-                action = stringResource(R.string.background_open),
+                text = stringResource(
+                    when (autostart) {
+                        true -> R.string.background_autostart_done
+                        false -> R.string.background_autostart_text
+                        null -> R.string.background_autostart_unknown
+                    },
+                ),
+                done = autostart,
+                action = if (autostart == true) null else stringResource(R.string.background_open),
             ) { openFirst(context, background.autostartIntents()) }
         }
         if (background.hasChildProcessLimit) {

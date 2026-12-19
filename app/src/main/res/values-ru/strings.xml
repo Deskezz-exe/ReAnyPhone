@@ -99,6 +99,8 @@
     <string name="background_open">Открыть</string>
     <string name="background_autostart">Автозапуск</string>
     <string name="background_autostart_text">Включите автозапуск для ReAnyPhone, чтобы телефон не закрывал его в фоне.</string>
+    <string name="background_autostart_done">Автозапуск включён: телефон не закроет ReAnyPhone в фоне.</string>
+    <string name="background_autostart_unknown">Включите автозапуск для ReAnyPhone, чтобы телефон не закрывал его в фоне. На этом телефоне приложение не может проверить этот переключатель: посмотрите сами.</string>
     <string name="background_children">Ограничения дочерних процессов</string>
     <string name="background_children_off">Выключены: Android не будет завершать команды агента.</string>
     <string name="background_children_switch">Android завершает команды агента, когда их много или они долго работают в фоне. В разделе «Для разработчиков» включите «Отключить ограничения для дочерних процессов». На некоторых телефонах, например Xiaomi с HyperOS, такого пункта нет: там выключить ограничение можно только с компьютера, командой:</string>

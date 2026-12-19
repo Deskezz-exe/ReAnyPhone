@@ -1,11 +1,13 @@
 package io.github.deskezz_exe.reanyphone.system
 
 import android.annotation.SuppressLint
+import android.app.AppOpsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.provider.Settings
 import androidx.core.net.toUri
 import java.io.IOException
@@ -32,6 +34,34 @@ class BackgroundWork(private val context: Context) {
     /** Xiaomi, Redmi and POCO phones close apps that are not allowed to start on their own. */
     val hasAutostartSetting: Boolean = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
         XIAOMI_BRANDS.any { Build.BRAND.equals(it, ignoreCase = true) }
+
+    /**
+     * Whether the user turned autostart on. Xiaomi keeps the switch as an app operation of its own, which
+     * Android has no public call for; null where the app cannot read it.
+     */
+    val autostartAllowed: Boolean?
+        @SuppressLint("DiscouragedPrivateApi") // The only way to read the switch; any failure means "cannot tell".
+        get() {
+            if (!hasAutostartSetting) return null
+            return try {
+                val check = AppOpsManager::class.java.getMethod(
+                    "checkOpNoThrow",
+                    Int::class.javaPrimitiveType,
+                    Int::class.javaPrimitiveType,
+                    String::class.java,
+                )
+                val ops = context.getSystemService(AppOpsManager::class.java)
+                when (check.invoke(ops, XIAOMI_AUTOSTART_OP, Process.myUid(), packageName) as? Int) {
+                    AppOpsManager.MODE_ALLOWED -> true
+                    AppOpsManager.MODE_IGNORED, AppOpsManager.MODE_ERRORED -> false
+                    else -> null
+                }
+            } catch (_: ReflectiveOperationException) {
+                null
+            } catch (_: RuntimeException) {
+                null
+            }
+        }
 
     fun autostartIntents(): List<Intent> = listOf(
         Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
@@ -93,5 +123,6 @@ class BackgroundWork(private val context: Context) {
     private companion object {
         const val PHANTOM_SETTING = "settings_enable_monitor_phantom_procs"
         val XIAOMI_BRANDS = listOf("Redmi", "POCO")
+        const val XIAOMI_AUTOSTART_OP = 10008
     }
 }
