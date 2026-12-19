@@ -42,6 +42,46 @@
     };
   }
   term.onData(function (data) { send('i' + data); });
+
+  // Text from the phone's keyboard. xterm.js reads it both from the input events and by comparing the
+  // hidden text box before and after, and on Android both happen, so letters came twice. Here the page
+  // takes that text itself, once: typed text when it is committed, a word being composed when it is done.
+  // Keys with a code of their own (Enter, Backspace, arrows, a hardware keyboard) still go to xterm.js.
+  var box = term.textarea;
+  var composing = false;
+  function own(event) {
+    if (event.target !== box) return false;
+    event.stopImmediatePropagation();
+    return true;
+  }
+  function clearBox() {
+    setTimeout(function () { if (!composing) box.value = ''; }, 0);
+  }
+  window.addEventListener('keydown', function (event) {
+    // 229: the keyboard is working on text; the text arrives in the events below.
+    if (event.keyCode === 229) own(event);
+  }, true);
+  // A plain letter is sent once, from the input event that follows it.
+  window.addEventListener('keypress', function (event) {
+    if (!event.ctrlKey && !event.metaKey && !event.altKey) own(event);
+  }, true);
+  window.addEventListener('compositionstart', function (event) {
+    if (own(event)) composing = true;
+  }, true);
+  window.addEventListener('compositionupdate', own, true);
+  window.addEventListener('compositionend', function (event) {
+    if (!own(event)) return;
+    composing = false;
+    if (event.data) send('i' + event.data);
+    clearBox();
+  }, true);
+  window.addEventListener('input', function (event) {
+    if (!own(event) || composing || event.isComposing) return;
+    if (event.inputType === 'insertText' && event.data) send('i' + event.data);
+    else if (event.inputType === 'insertLineBreak') send('i\r');
+    else if (event.inputType === 'deleteContentBackward') send('i\x7f');
+    clearBox();
+  }, true);
   window.addEventListener('resize', resize);
   new ResizeObserver(resize).observe(document.getElementById('screen'));
 

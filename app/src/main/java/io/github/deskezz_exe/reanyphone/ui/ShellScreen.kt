@@ -122,6 +122,15 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
             val now = SystemClock.elapsedRealtime()
             if (now - maxOf(lastOutput, sentAt) > QUIET_MS) working = false
         }
+        // The agent has written its chat down by now: the sidebar shows it.
+        viewModel.refreshChats()
+    }
+    // A chat started or opened again shows in the sidebar as soon as its agent is up.
+    LaunchedEffect(launch, state is AgentState.Ready) {
+        if (state is AgentState.Ready) {
+            delay(CHAT_WRITE_MS)
+            viewModel.refreshChats()
+        }
     }
 
     fun js(script: String) = page?.evaluateJavascript(script, null)
@@ -579,3 +588,4 @@ internal val SIDEBAR_WIDTH = 300.dp
 private const val WORK_TICK_MS = 500L
 private const val QUIET_MS = 2_500L
 private const val SECOND_ESC_MS = 150L
+private const val CHAT_WRITE_MS = 3_000L

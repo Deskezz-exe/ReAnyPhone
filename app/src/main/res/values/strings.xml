@@ -308,7 +308,7 @@
     <string name="shell_remove">Remove</string>
     <string name="shell_cancel">Cancel</string>
     <string name="shell_manage">Manage in %1$s</string>
-    <string name="shell_mcp_none">%1$s has no MCP servers yet.</string>
+    <string name="shell_mcp_none">The settings of %1$s name no MCP servers.</string>
     <string name="shell_plugins_none">%1$s has no plugins installed.</string>
     <string name="shell_plugins_unsupported">The controls do not show plugins of %1$s yet.</string>
     <string name="shell_mcp_opencode">OpenCode takes its MCP servers from ~/.config/opencode/opencode.json.</string>
@@ -318,4 +318,5 @@
     <string name="shell_stopped">stopped</string>
     <string name="shell_workspace">Workspace</string>
     <string name="shell_refresh">Refresh</string>
+    <string name="shell_mcp_claude_account">Connectors of your claude.ai account and the servers Claude Code brings itself are listed in Claude Code.</string>
 </resources>

@@ -10,6 +10,7 @@ import android.util.Log
 import android.app.Application
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
 import android.os.storage.StorageManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -182,21 +183,41 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val running = agentServer.agent.value
         val now = agentServer.running.value
         if (running == agent && agent.inTerminal(now.shell) == agent.inTerminal(true)) return
+        // A new chat or an old one has just asked for this agent: it is on its way, with its folder and chat.
+        if (shellRequest == agent && SystemClock.elapsedRealtime() - shellRequestAt < REQUEST_WAIT_MS) return
         agentServer.launch = AgentLaunch(cwd = shellFolder(), shell = true)
+        startShell(agent, running)
+    }
+
+    private var shellRequest: Agent? = null
+    private var shellRequestAt = 0L
+
+    /** Starts [agent] in the shell the way agentServer.launch says, in place of [running]. */
+    private fun startShell(agent: Agent, running: Agent?) {
+        shellRequest = agent
+        shellRequestAt = SystemClock.elapsedRealtime()
         start(running)
     }
 
     /** The folder the shell works in now. */
     fun shellFolder(): String {
         val now = agentServer.running.value
-        return if (agentServer.agent.value != null && now.shell) now.cwd else settings.shellFolder ?: LinuxPaths.GUEST_WORKSPACE
+        return existing(if (agentServer.agent.value != null && now.shell) now.cwd else settings.shellFolder ?: LinuxPaths.GUEST_WORKSPACE)
+    }
+
+    /** [folder], or the workspace when the folder has been deleted since. */
+    private fun existing(folder: String): String {
+        val inHome = folder.startsWith("${LinuxPaths.GUEST_HOME}/")
+        val there = !inHome || File(app.paths.userHome, folder.removePrefix("${LinuxPaths.GUEST_HOME}/")).isDirectory
+        return if (there) folder else LinuxPaths.GUEST_WORKSPACE
     }
 
     /**
      * Starts a new chat with [agent] in [cwd]. Returns false when the agent already runs there: the screen then
      * types the agent's own command for a new chat, which is quicker than starting it again.
      */
-    fun newChat(agent: Agent, cwd: String): Boolean {
+    fun newChat(agent: Agent, folder: String): Boolean {
+        val cwd = existing(folder)
         val running = agentServer.agent.value
         val now = agentServer.running.value
         settings.shellFolder = cwd
@@ -205,9 +226,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return false
         }
         app.selections.save(Selection(agent, lastSelection?.speech.orEmpty()))
-        page.value = Screen.Shell(agent)
         agentServer.launch = AgentLaunch(cwd = cwd, shell = true)
-        start(running)
+        startShell(agent, running)
+        page.value = Screen.Shell(agent)
         return true
     }
 
@@ -216,11 +237,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val running = agentServer.agent.value
         val now = agentServer.running.value
         app.selections.save(Selection(chat.agent, lastSelection?.speech.orEmpty()))
-        page.value = Screen.Shell(chat.agent)
         settings.shellFolder = chat.cwd
-        if (running == chat.agent && now.shell && now.resume == chat.id) return
+        if (running == chat.agent && now.shell && now.resume == chat.id) {
+            page.value = Screen.Shell(chat.agent)
+            return
+        }
         agentServer.launch = AgentLaunch(cwd = chat.cwd, resume = chat.id, shell = true)
-        start(running)
+        startShell(chat.agent, running)
+        page.value = Screen.Shell(chat.agent)
     }
 
     private fun start(running: Agent?) {
@@ -266,7 +290,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addFolder(path: String) = settings.addFolder(path)
 
-    fun removeFolder(path: String) = settings.removeFolder(path)
+    fun removeFolder(path: String) {
+        settings.removeFolder(path)
+        // The next new chat starts in the workspace, not in a folder the user has just put away.
+        if (settings.shellFolder == path) settings.shellFolder = null
+    }
 
     /**
      * Copies a file the user picked or pasted into `attachments` of [cwd], where the agent sees it, and returns
@@ -471,6 +499,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private companion object {
+        /** How long a requested start may take to reach the service before the screen starts the agent itself. */
+        const val REQUEST_WAIT_MS = 15_000L
         const val MEMORY_POLL_MS = 3_000L
     }
 }

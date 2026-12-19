@@ -306,7 +306,7 @@
     <string name="shell_remove">Убрать</string>
     <string name="shell_cancel">Отмена</string>
     <string name="shell_manage">Управлять в %1$s</string>
-    <string name="shell_mcp_none">У %1$s пока нет серверов MCP.</string>
+    <string name="shell_mcp_none">В настройках %1$s нет своих серверов MCP.</string>
     <string name="shell_plugins_none">У %1$s нет установленных плагинов.</string>
     <string name="shell_plugins_unsupported">Плагины %1$s здесь пока не показываются.</string>
     <string name="shell_mcp_opencode">OpenCode берёт серверы MCP из ~/.config/opencode/opencode.json.</string>
@@ -316,4 +316,5 @@
     <string name="shell_stopped">остановлен</string>
     <string name="shell_workspace">Рабочая область</string>
     <string name="shell_refresh">Обновить</string>
+    <string name="shell_mcp_claude_account">Коннекторы аккаунта claude.ai и встроенные серверы Claude Code показывает сам.</string>
 </resources>

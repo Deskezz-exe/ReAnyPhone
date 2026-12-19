@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,6 +68,8 @@ internal fun ShellSidebar(
     onChat: (AgentChat) -> Unit,
 ) {
     var adding by remember { mutableStateOf(false) }
+    // Counts the taps on Refresh, so that the plugins and MCP servers are read again too.
+    var reads by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { viewModel.refreshChats() }
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -79,14 +82,17 @@ internal fun ShellSidebar(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
-            BarButton(R.drawable.ic_update, stringResource(R.string.shell_refresh), onClick = viewModel::refreshChats)
+            BarButton(R.drawable.ic_refresh, stringResource(R.string.shell_refresh)) {
+                viewModel.refreshChats()
+                reads++
+            }
             BarButton(R.drawable.ic_add_folder, stringResource(R.string.shell_add_folder)) { adding = true }
         }
         Box(Modifier.weight(1f)) {
             when (tab) {
                 SideTab.Chats -> ChatsPane(viewModel, folder, onNewChat, onChat)
-                SideTab.Plugins -> ToolsPane(viewModel, agent, folder, plugins = true, onCommand)
-                SideTab.Mcp -> ToolsPane(viewModel, agent, folder, plugins = false, onCommand)
+                SideTab.Plugins -> ToolsPane(viewModel, agent, folder, plugins = true, reads, onCommand)
+                SideTab.Mcp -> ToolsPane(viewModel, agent, folder, plugins = false, reads, onCommand)
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -140,10 +146,17 @@ private fun ChatsPane(
 
     fun inFolder(chat: AgentChat, path: String) = chat.cwd == path || chat.cwd.startsWith("$path/")
     val loose = chats.filter { chat -> folders.none { inFolder(chat, it) } }
+    // The chat on screen: the one opened again, or the newest the agent began since it started.
+    val currentId = when {
+        running == null || !launch.shell -> null
+        launch.resume != null -> launch.resume
+        else -> chats.filter { it.agent == running && it.cwd == launch.cwd && it.updated >= launch.since - CLOCK_SLACK_MS }
+            .maxByOrNull { it.updated }?.id
+    }
 
     @Composable
     fun ChatRow(chat: AgentChat, indent: Boolean) {
-        val current = running == chat.agent && launch.shell && launch.resume == chat.id
+        val current = running == chat.agent && chat.id == currentId
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(10.dp))
                 .background(if (current) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
@@ -251,9 +264,9 @@ private fun GroupTitle(icon: Int, title: String) {
 
 /** The agent's plugins or MCP servers, read from its settings, and the way to manage them in the agent. */
 @Composable
-private fun ToolsPane(viewModel: AppViewModel, agent: Agent, folder: String, plugins: Boolean, onCommand: (String) -> Unit) {
+private fun ToolsPane(viewModel: AppViewModel, agent: Agent, folder: String, plugins: Boolean, reads: Int, onCommand: (String) -> Unit) {
     var tools by remember(agent, plugins, folder) { mutableStateOf<List<AgentTool>?>(null) }
-    LaunchedEffect(agent, plugins, folder) {
+    LaunchedEffect(agent, plugins, folder, reads) {
         tools = if (plugins) viewModel.agentPlugins(agent) else viewModel.agentMcp(agent, folder)
     }
     val commands = remember(agent) { ShellCommands.of(agent) }
@@ -296,6 +309,16 @@ private fun ToolsPane(viewModel: AppViewModel, agent: Agent, folder: String, plu
                         color = if (on) LIVE_GREEN else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+        if (!plugins && agent == Agent.ClaudeCode && tools != null) {
+            item {
+                Text(
+                    stringResource(R.string.shell_mcp_claude_account),
+                    Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
         if (command != null) {
@@ -358,3 +381,4 @@ private fun AddFolderDialog(viewModel: AppViewModel, onDismiss: () -> Unit, onAd
 }
 
 private val LIVE_GREEN = Color(0xFF7BC67E)
+private const val CLOCK_SLACK_MS = 5_000L

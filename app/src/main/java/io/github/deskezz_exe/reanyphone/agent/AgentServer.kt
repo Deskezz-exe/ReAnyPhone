@@ -48,6 +48,8 @@ data class AgentLaunch(
     val cwd: String = LinuxPaths.GUEST_WORKSPACE,
     val resume: String? = null,
     val shell: Boolean = false,
+    /** When it was asked for, as a wall clock: a chat the agent begins after this is the one it shows. */
+    val since: Long = System.currentTimeMillis(),
 )
 
 /** Runs the chosen agent's web server inside Debian and starts it again if it stops. */
