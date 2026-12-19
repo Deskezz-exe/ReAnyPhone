@@ -7,7 +7,7 @@ plugins {
 }
 
 /** The single source of the app version. A release tag must be `v` followed by exactly this value. */
-val appVersionName = "1.0.0"
+val appVersionName = "1.0.1"
 
 /**
  * Derives a monotonic versionCode from a version name of the form `MAJOR.MINOR.PATCH[-(alpha|beta|rc).N]`:
