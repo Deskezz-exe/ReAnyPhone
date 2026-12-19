@@ -85,6 +85,86 @@
   window.addEventListener('resize', resize);
   new ResizeObserver(resize).observe(document.getElementById('screen'));
 
+  // A finger dragged over the terminal scrolls it the way a mouse wheel does. xterm.js turns a wheel
+  // into what the program on screen understands: its own scrolling (agents in full-screen mode),
+  // arrow keys, or the terminal's history. A tap still opens the keyboard; a quick flick keeps going.
+  var screenEl = term.element;
+  var touchX = 0, lastY = 0, touchY = null, moved = false, rest = 0, speed = 0, lastMove = 0, glide = 0;
+  function lineHeight() {
+    return Math.max(8, screenEl.clientHeight / Math.max(1, term.rows));
+  }
+  function wheel(lines) {
+    // A shell or an agent writing line after line: the terminal's own history scrolls.
+    if (term.modes.mouseTrackingMode === 'none') {
+      if (term.buffer.active.type === 'normal') {
+        term.scrollLines(lines);
+      } else {
+        // A full-screen program that does not read the mouse: arrows, as a wheel gives it.
+        var arrow = (term.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[') + (lines > 0 ? 'B' : 'A');
+        send('i' + new Array(Math.abs(lines) + 1).join(arrow));
+      }
+      return;
+    }
+    var target = screenEl.querySelector('.xterm-screen') || screenEl;
+    for (var i = 0; i < Math.abs(lines); i++) {
+      // A program that reads the mouse is told where the wheel turned: under the finger.
+      target.dispatchEvent(new WheelEvent('wheel', {
+        deltaY: lines > 0 ? 1 : -1, deltaMode: 1, bubbles: true, cancelable: true,
+        clientX: touchX, clientY: lastY,
+      }));
+    }
+  }
+  function scrollBy(pixels) {
+    rest += pixels;
+    var step = lineHeight();
+    var lines = rest > 0 ? Math.floor(rest / step) : Math.ceil(rest / step);
+    if (lines !== 0) {
+      rest -= lines * step;
+      wheel(lines);
+    }
+  }
+  screenEl.addEventListener('touchstart', function (event) {
+    if (event.touches.length !== 1) return;
+    cancelAnimationFrame(glide);
+    touchX = event.touches[0].clientX;
+    touchY = lastY = event.touches[0].clientY;
+    moved = false;
+    rest = 0;
+    speed = 0;
+    lastMove = Date.now();
+  }, { capture: true, passive: true });
+  screenEl.addEventListener('touchmove', function (event) {
+    if (touchY === null || event.touches.length !== 1) return;
+    var y = event.touches[0].clientY;
+    var dy = touchY - y;
+    if (!moved && Math.abs(dy) < 8) return;
+    moved = true;
+    event.preventDefault();
+    event.stopPropagation();
+    var now = Date.now();
+    speed = dy / Math.max(1, now - lastMove);
+    lastMove = now;
+    touchY = lastY = y;
+    scrollBy(dy);
+  }, { capture: true, passive: false });
+  screenEl.addEventListener('touchend', function (event) {
+    if (touchY === null) return;
+    touchY = null;
+    if (!moved) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // A flick: the scroll slows down by itself.
+    if (Date.now() - lastMove > 80 || Math.abs(speed) < 0.3) return;
+    var last = Date.now();
+    (function frame() {
+      var now = Date.now();
+      scrollBy(speed * (now - last));
+      last = now;
+      speed *= 0.92;
+      if (Math.abs(speed) > 0.05) glide = requestAnimationFrame(frame);
+    })();
+  }, { capture: true, passive: false });
+
   // Tells the app, at most a few times a second, that the program is printing: an agent at work does.
   var lastBusy = 0;
   function busy() {
