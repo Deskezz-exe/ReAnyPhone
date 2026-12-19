@@ -57,9 +57,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -82,6 +82,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -773,5 +774,5 @@ private val LOCAL_HOSTS = setOf("127.0.0.1", "localhost")
 private fun pageUrl(url: String, login: Login?): String {
     if (login == null) return url
     val token = Base64.encodeToString("${login.user}:${login.password}".toByteArray(), Base64.NO_WRAP)
-    return Uri.parse(url).buildUpon().appendQueryParameter("auth_token", token).build().toString()
+    return url.toUri().buildUpon().appendQueryParameter("auth_token", token).build().toString()
 }

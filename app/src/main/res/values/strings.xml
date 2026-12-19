@@ -153,7 +153,6 @@
     <string name="speech_installed">Downloaded</string>
     <string name="speech_active">For the mic</string>
     <string name="speech_failed">Not downloaded</string>
-    <string name="speech_failed_title">The model did not download</string>
     <string name="speech_downloading">Downloading %1$s</string>
     <string name="speech_delete_title">Delete %1$s?</string>
     <string name="speech_delete_text">Frees %1$s. You can download it again at any time.</string>

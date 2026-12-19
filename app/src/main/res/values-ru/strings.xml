@@ -151,7 +151,6 @@
     <string name="speech_installed">Скачана</string>
     <string name="speech_active">Для микрофона</string>
     <string name="speech_failed">Не скачалась</string>
-    <string name="speech_failed_title">Модель не скачалась</string>
     <string name="speech_downloading">Скачивается %1$s</string>
     <string name="speech_delete_title">Удалить %1$s?</string>
     <string name="speech_delete_text">Освободится %1$s. Скачать её снова можно в любой момент.</string>

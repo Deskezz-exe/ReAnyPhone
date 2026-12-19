@@ -2,4 +2,6 @@
 <lint>
     <!-- arm64-v8a only by design: the Linux environment and native helpers exist for arm64 only. -->
     <issue id="ChromeOsAbiSupport" severity="ignore" />
+    <!-- The app ships as one APK with every language, not as an app bundle with language splits. -->
+    <issue id="AppBundleLocaleChanges" severity="ignore" />
 </lint>
