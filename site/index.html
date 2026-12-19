@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ReAnyPhone: AI agents that live on your Android phone</title>
+  <meta name="description" content="ReAnyPhone runs Claude Code, Codex and OpenCode in Linux on your Android phone. Try the app right in the browser.">
+  <meta property="og:title" content="ReAnyPhone">
+  <meta property="og:description" content="AI agents that live on your Android phone. Try the app right in the browser.">
+  <meta property="og:image" content="img/logo.png">
+  <meta name="theme-color" content="#121212">
+  <link rel="icon" href="img/favicon.png">
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#">
+      <img src="img/logo.png" alt="" width="36" height="36">
+      <span>ReAnyPhone</span>
+    </a>
+    <nav class="links">
+      <a href="#try" data-i18n="navTry"></a>
+      <a href="#features" data-i18n="navFeatures"></a>
+      <a href="#made" data-i18n="navMade"></a>
+      <a href="https://github.com/Deskezz-exe/ReAnyPhone">GitHub</a>
+    </nav>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="ru">RU</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <img class="hero-logo" src="img/logo.png" alt="ReAnyPhone logo" width="104" height="104">
+      <h1 data-i18n="heroTitle"></h1>
+      <p class="lead" data-i18n="heroLead"></p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Deskezz-exe/ReAnyPhone/releases/latest" data-i18n="download"></a>
+        <a class="btn" href="#try" data-i18n="tryIt"></a>
+      </div>
+      <p class="facts" data-i18n="facts"></p>
+    </section>
+
+    <section id="try" class="try">
+      <div class="section-head">
+        <h2 data-i18n="tryTitle"></h2>
+        <p data-i18n="tryText"></p>
+      </div>
+      <div class="device-pick" role="group" aria-label="Device">
+        <button type="button" data-device="phone" data-i18n="phone"></button>
+        <button type="button" data-device="tablet" data-i18n="tablet"></button>
+      </div>
+      <div class="stage" id="stage">
+        <div class="device" id="device">
+          <div class="screen" id="screen"></div>
+        </div>
+      </div>
+      <div class="hints">
+        <span class="hints-label" data-i18n="hintsLabel"></span>
+        <div class="hint-chips" id="hints"></div>
+      </div>
+      <p class="note" data-i18n="demoNote"></p>
+    </section>
+
+    <section id="features" class="features">
+      <div class="section-head">
+        <h2 data-i18n="featuresTitle"></h2>
+      </div>
+      <div class="cards" id="cards"></div>
+    </section>
+
+    <section id="made" class="made">
+      <div class="section-head">
+        <h2 data-i18n="madeTitle"></h2>
+        <p data-i18n="madeText"></p>
+      </div>
+      <div class="made-list" id="made-list"></div>
+    </section>
+
+    <section class="start">
+      <div class="section-head">
+        <h2 data-i18n="startTitle"></h2>
+      </div>
+      <ol class="steps" id="steps"></ol>
+      <p class="needs" data-i18n="needs"></p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Deskezz-exe/ReAnyPhone/releases/latest" data-i18n="download"></a>
+        <a class="btn" href="https://github.com/Deskezz-exe/ReAnyPhone" data-i18n="source"></a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p data-i18n="footNote"></p>
+    <p>
+      <a href="https://github.com/Deskezz-exe/ReAnyPhone">GitHub</a> ·
+      <a href="https://www.instagram.com/deskezz.exe/">Instagram @deskezz.exe</a> ·
+      <a href="https://github.com/Deskezz-exe/ReAnyPhone/blob/main/LICENSE">MIT</a>
+    </p>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
