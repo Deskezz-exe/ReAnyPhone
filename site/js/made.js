@@ -30,4 +30,18 @@ export const MADE = [
       ru: 'Одностраничный сайт выдуманного приложения для записи звука, с рабочим пультом на четыре слоя: звук играет прямо в браузере. Без фреймворков и внешних файлов: шрифты, иконки и звук внутри.',
     },
   },
+  {
+    type: 'iframe',
+    src: 'demos/game/index.html',
+    open: 'demos/game/index.html',
+    tall: true,
+    title: {
+      en: 'Game: "Firefly"',
+      ru: 'Игра «Светлячок»',
+    },
+    text: {
+      en: 'A small night game in Russian, played with one finger: lead a firefly to the pollen and away from the rain. Sound, a best score and pause are there. One HTML file, nothing else.',
+      ru: 'Маленькая ночная игра в одно касание: веди светлячка к пыльце и уходи от дождя. Есть звук, рекорд и пауза. Один HTML-файл, больше ничего.',
+    },
+  },
 ];
