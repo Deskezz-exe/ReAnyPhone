@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.deskezz_exe.reanyphone.R
@@ -93,6 +94,7 @@ fun HomeScreen(viewModel: AppViewModel) {
     val programs by viewModel.programs.collectAsState()
     val terminals by viewModel.terminals.states.collectAsState()
     var hiding by remember { mutableStateOf<Program?>(null) }
+    var closingShell by remember { mutableStateOf(false) }
     BackHandler { activity?.moveTaskToBack(true) }
     LaunchedEffect(Unit) {
         viewModel.warmUp()
@@ -102,6 +104,7 @@ fun HomeScreen(viewModel: AppViewModel) {
 
     /** Whether the terminal of [target] is open, for the mark on its icon. */
     fun opened(target: TerminalTarget) = terminals[target.id].let { it is TerminalState.Starting || it is TerminalState.Ready }
+    val openTerminals = terminals.values.count { it is TerminalState.Starting || it is TerminalState.Ready }
 
     fun open(agent: Agent) {
         val other = running
@@ -135,6 +138,8 @@ fun HomeScreen(viewModel: AppViewModel) {
                 onStop = viewModel::stopAgent,
             )
         }
+        // Terminals go on in the background until closed: show that they do, and a way to end them.
+        if (openTerminals > 0) TerminalsStrip(openTerminals, onCloseAll = viewModel::closeAllTerminals)
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(ICON_CELL),
@@ -206,6 +211,7 @@ fun HomeScreen(viewModel: AppViewModel) {
                         stringResource(R.string.terminal_title),
                         badge = if (opened(shell)) Badge.Running else null,
                         onClick = { viewModel.openTerminal(shell) },
+                        onLongClick = if (opened(shell)) ({ closingShell = true }) else null,
                     ) { ToolIcon(R.drawable.ic_terminal, TOOL_TERMINAL) }
                 }
                 item(key = "cleanup") {
@@ -268,18 +274,52 @@ fun HomeScreen(viewModel: AppViewModel) {
         }) { removing = null }
     }
     hiding?.let { program ->
+        val target = TerminalTarget(program)
+        val isOpen = opened(target)
         AlertDialog(
             onDismissRequest = { hiding = null },
             title = { Text(stringResource(R.string.program_hide_title, program.name)) },
-            text = { Text(stringResource(R.string.program_hide_text)) },
+            text = {
+                Text(
+                    if (isOpen) {
+                        stringResource(R.string.program_hide_text) + "\n\n" + stringResource(R.string.program_terminal_open)
+                    } else {
+                        stringResource(R.string.program_hide_text)
+                    },
+                )
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    hiding = null
-                    viewModel.hideProgram(program)
-                }) { Text(stringResource(R.string.program_hide)) }
+                Row {
+                    if (isOpen) {
+                        TextButton(onClick = {
+                            hiding = null
+                            viewModel.closeTerminal(target)
+                        }) { Text(stringResource(R.string.terminal_close_session)) }
+                    }
+                    TextButton(onClick = {
+                        hiding = null
+                        viewModel.hideProgram(program)
+                    }) { Text(stringResource(R.string.program_hide)) }
+                }
             },
             dismissButton = {
                 TextButton(onClick = { hiding = null }) { Text(stringResource(R.string.phone_files_cancel)) }
+            },
+        )
+    }
+    if (closingShell) {
+        AlertDialog(
+            onDismissRequest = { closingShell = false },
+            title = { Text(stringResource(R.string.terminal_close_title)) },
+            text = { Text(stringResource(R.string.terminal_close_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    closingShell = false
+                    viewModel.closeTerminal(TerminalTarget(null))
+                }) { Text(stringResource(R.string.terminal_close)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { closingShell = false }) { Text(stringResource(R.string.phone_files_cancel)) }
             },
         )
     }
@@ -371,9 +411,9 @@ private fun BadgeMark(badge: Badge, modifier: Modifier) {
 
 /** A tool's icon: its glyph on a coloured square. */
 @Composable
-private fun ToolIcon(@DrawableRes icon: Int, color: Color) {
+private fun ToolIcon(@DrawableRes icon: Int, color: Color, size: Dp = 30.dp) {
     Box(Modifier.fillMaxSize().background(color), contentAlignment = Alignment.Center) {
-        Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(size))
     }
 }
 
@@ -401,6 +441,27 @@ private fun AgentStrip(agent: Agent, status: Status, onOpen: () -> Unit, onStop:
             Text(agent.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             StatusLine(status, Modifier.weight(1f))
             TextButton(onClick = onStop) { Text(stringResource(R.string.agent_stop)) }
+        }
+        HorizontalDivider()
+    }
+}
+
+/** Terminals open in the background, how many, and a way to close them all. */
+@Composable
+private fun TerminalsStrip(count: Int, onCloseAll: () -> Unit) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))) { ToolIcon(R.drawable.ic_terminal, TOOL_TERMINAL, 18.dp) }
+            Text(
+                stringResource(R.string.terminals_open, count),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onCloseAll) { Text(stringResource(R.string.terminals_close_all)) }
         }
         HorizontalDivider()
     }

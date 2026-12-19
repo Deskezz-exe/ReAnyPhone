@@ -260,6 +260,12 @@
     <string name="terminal_ended">The terminal session has ended</string>
     <string name="terminal_open_again">Open again</string>
     <string name="terminal_close">Close</string>
+    <string name="terminal_close_session">Close terminal</string>
+    <string name="terminal_close_title">Close the terminal?</string>
+    <string name="terminal_close_text">What runs in it stops.</string>
+    <string name="program_terminal_open">Its terminal is open and runs in the background.</string>
+    <string name="terminals_open">Terminals open: %1$d</string>
+    <string name="terminals_close_all">Close all</string>
     <string name="program_hide_title">Remove %1$s from the home screen?</string>
     <string name="program_hide_text">The program stays in Linux: it still runs from the terminal.</string>
     <string name="program_hide">Remove</string>

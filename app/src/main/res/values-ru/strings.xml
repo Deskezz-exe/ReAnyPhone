@@ -258,6 +258,12 @@
     <string name="terminal_ended">Сеанс терминала завершён</string>
     <string name="terminal_open_again">Открыть снова</string>
     <string name="terminal_close">Закрыть</string>
+    <string name="terminal_close_session">Закрыть терминал</string>
+    <string name="terminal_close_title">Закрыть терминал?</string>
+    <string name="terminal_close_text">Всё, что в нём запущено, остановится.</string>
+    <string name="program_terminal_open">Её терминал открыт и работает в фоне.</string>
+    <string name="terminals_open">Открыто терминалов: %1$d</string>
+    <string name="terminals_close_all">Закрыть все</string>
     <string name="program_hide_title">Убрать %1$s с главного экрана?</string>
     <string name="program_hide_text">Программа останется в Linux и запускается из терминала.</string>
     <string name="program_hide">Убрать</string>

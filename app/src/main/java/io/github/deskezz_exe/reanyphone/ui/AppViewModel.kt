@@ -133,6 +133,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         showHome()
     }
 
+    fun closeAllTerminals() = terminals.closeAll()
+
     fun showFiles() {
         page.value = Screen.Files
     }

@@ -61,6 +61,9 @@ class TerminalSessions(
 
     fun close(target: TerminalTarget) = jobs.cancel(jobId(target))
 
+    /** Ends every terminal that runs, and what runs in it. */
+    fun closeAll() = _states.value.keys.forEach { jobs.cancel("terminal:$it") }
+
     private suspend fun run(target: TerminalTarget) {
         val log = ArrayDeque<String>()
         fun remember(line: String) = synchronized(log) {
