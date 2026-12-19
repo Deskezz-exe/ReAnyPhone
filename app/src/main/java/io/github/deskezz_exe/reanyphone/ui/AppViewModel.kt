@@ -224,6 +224,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val now = agentServer.running.value
         settings.shellFolder = cwd
         if (running == agent && now.shell && now.cwd == cwd && agentServer.state.value is AgentState.Ready) {
+            agentServer.beganNewChat()
             page.value = Screen.Shell(agent)
             return false
         }

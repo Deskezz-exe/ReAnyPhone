@@ -143,6 +143,14 @@ fun ShellScreen(viewModel: AppViewModel, agent: Agent) {
         // The agent has written its chat down by now: the sidebar shows it.
         viewModel.refreshChats()
     }
+    // A new chat gets its name in the sidebar soon after its first message, while the agent is still at work.
+    LaunchedEffect(sentAt) {
+        if (sentAt == 0L) return@LaunchedEffect
+        for (wait in NAME_CHECKS_MS) {
+            delay(wait)
+            viewModel.refreshChats()
+        }
+    }
     // A chat started or opened again shows in the sidebar as soon as its agent is up.
     LaunchedEffect(launch, state is AgentState.Ready) {
         if (state is AgentState.Ready) {
@@ -782,6 +790,9 @@ private val RECORDING = Color(0xFFD64545)
 private val SIDEBAR_WIDTH_FROM = 840.dp
 internal val SIDEBAR_WIDTH = 300.dp
 private val SIDEBAR_MIN = 200.dp
+
+/** How long after a message the sidebar looks for the chat's name again: the agents write it down in a few seconds. */
+private val NAME_CHECKS_MS = listOf(3_000L, 6_000L, 12_000L)
 private val SIDEBAR_HANDLE = 12.dp
 private const val SIDEBAR_SHARE = 0.5f
 private const val WORK_TICK_MS = 500L

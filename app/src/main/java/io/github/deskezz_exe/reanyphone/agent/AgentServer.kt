@@ -85,6 +85,17 @@ class AgentServer(
     /** How the agent that runs now was started. */
     val running: StateFlow<AgentLaunch> = _running.asStateFlow()
 
+    /**
+     * The agent that runs began a new chat by its own command, without starting again: the chat it shows is the
+     * one it writes from now on, not the one it was started on.
+     */
+    fun beganNewChat() {
+        val now = _running.value.copy(resume = null, since = System.currentTimeMillis())
+        _running.value = now
+        // Should the agent start again by itself, it does so for this chat, not the old one.
+        launch = launch.copy(resume = null)
+    }
+
     /** A server that was told to stop needs a moment; the next one waits for it. */
     private val turn = Mutex()
 

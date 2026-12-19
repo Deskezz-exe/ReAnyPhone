@@ -163,6 +163,10 @@ private fun ChatsPane(
     fun home(chat: AgentChat) = folders.filter { inFolder(chat, it) }.maxByOrNull { it.length }
     val loose = chats.filter { home(it) == null }
     val currentId = remember(allChats, running, launch) { viewModel.currentChat(allChats)?.id }
+    // A chat just begun has no file yet: it shows as "New chat" in its folder until its first message names it.
+    // One left without a message leaves nothing behind.
+    val fresh = running == agent && launch.shell && currentId == null
+    val freshHome = if (fresh) folders.filter { launch.cwd == it || launch.cwd.startsWith("$it/") }.maxByOrNull { it.length } else null
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     @Composable
@@ -197,6 +201,38 @@ private fun ChatsPane(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (current) Box(Modifier.size(8.dp).clip(CircleShape).background(LIVE_GREEN))
+            }
+        }
+    }
+
+    @Composable
+    fun NewChatRow(nested: Boolean) {
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (nested) {
+                Spacer(Modifier.width(FOLDER_ICON_CENTER))
+                Box(Modifier.width(1.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant))
+            }
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .padding(start = if (nested) 18.dp else ROW_START, end = 10.dp, top = 9.dp, bottom = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (!nested) {
+                    Icon(painterResource(R.drawable.ic_chat), contentDescription = null, tint = muted, modifier = Modifier.size(ICON_SIZE))
+                }
+                Text(
+                    stringResource(R.string.shell_new_chat),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                )
+                Box(Modifier.size(8.dp).clip(CircleShape).background(LIVE_GREEN))
             }
         }
     }
@@ -283,20 +319,23 @@ private fun ChatsPane(
                     }
                 }
             }
+            if (open && freshHome == path) item(key = "fresh:$path") { NewChatRow(nested = true) }
             if (open) {
                 val all = showAll[path] == true
                 val shown = if (all) inside else inside.take(FOLDER_CHATS)
                 items(shown, key = { "${it.agent.id}:${it.id}:$path" }) { ChatRow(it, nested = true) }
                 when {
-                    inside.isEmpty() -> item(key = "empty:$path") { NestedNote(stringResource(R.string.shell_folder_empty)) }
+                    inside.isEmpty() && freshHome != path -> item(key = "empty:$path") { NestedNote(stringResource(R.string.shell_folder_empty)) }
                     inside.size > FOLDER_CHATS -> item(key = "more:$path") {
                         NestedNote(stringResource(if (all) R.string.shell_show_less else R.string.shell_show_more)) { showAll[path] = !all }
                     }
                 }
             }
         }
-        if (folders.isNotEmpty() && loose.isNotEmpty()) item(key = "gap") { Spacer(Modifier.size(8.dp)) }
-        if (folders.isEmpty() && chats.isEmpty()) {
+        val freshLoose = fresh && freshHome == null
+        if (folders.isNotEmpty() && (loose.isNotEmpty() || freshLoose)) item(key = "gap") { Spacer(Modifier.size(8.dp)) }
+        if (freshLoose) item(key = "fresh") { NewChatRow(nested = false) }
+        if (folders.isEmpty() && chats.isEmpty() && !fresh) {
             item(key = "empty") {
                 Text(
                     stringResource(R.string.shell_no_chats),
