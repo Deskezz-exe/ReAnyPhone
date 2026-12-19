@@ -9,6 +9,7 @@ Writes what is said in each audio or video file. Russian and English, with punct
   --threads N      CPU threads (default: 4)
   --segment S      longest piece in seconds; shorter pieces give finer subtitles (default: 20)
   --json           pieces with start and end times, as JSON
+  --words          as --json, and each piece with its words and their times (for word-by-word captions)
   --srt            subtitles in SubRip format
 `;
 
@@ -19,6 +20,7 @@ const { values, positionals } = parseArgs({
     threads: { type: 'string', default: '4' },
     segment: { type: 'string', default: '20' },
     json: { type: 'boolean', default: false },
+    words: { type: 'boolean', default: false },
     srt: { type: 'boolean', default: false },
     help: { type: 'boolean', short: 'h', default: false },
   },
@@ -35,10 +37,11 @@ const time = (seconds) => {
 };
 
 const recognizer = loadRecognizer(values.model || defaultModel(), Number(values.threads));
+const json = values.json || values.words;
 const results = [];
 for (const file of positionals) {
-  const pieces = transcribe(recognizer, await decodeAudio(file), Number(values.segment));
-  if (values.json) {
+  const pieces = transcribe(recognizer, await decodeAudio(file), Number(values.segment), { words: values.words });
+  if (json) {
     results.push({ file, pieces });
   } else if (values.srt) {
     process.stdout.write(pieces.map((p, i) => `${i + 1}\n${time(p.start)} --> ${time(p.end)}\n${p.text}\n`).join('\n'));
@@ -46,4 +49,4 @@ for (const file of positionals) {
     process.stdout.write(pieces.map((p) => p.text).join(' ') + '\n');
   }
 }
-if (values.json) process.stdout.write(JSON.stringify(results.length === 1 ? results[0] : results, null, 2) + '\n');
+if (json) process.stdout.write(JSON.stringify(results.length === 1 ? results[0] : results, null, 2) + '\n');

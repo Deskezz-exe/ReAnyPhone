@@ -9,6 +9,7 @@ import io.github.deskezz_exe.reanyphone.net.LocalServer
 import io.github.deskezz_exe.reanyphone.setup.Agent
 import io.github.deskezz_exe.reanyphone.setup.PhoneFiles
 import io.github.deskezz_exe.reanyphone.setup.Selection
+import io.github.deskezz_exe.reanyphone.speech.SpeechScripts
 import io.github.deskezz_exe.reanyphone.terminal.TerminalPage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -165,6 +166,7 @@ class AgentServer(
             Agent.ClaudeCode, Agent.Codex -> Unit
         }
         if (selection.agent.terminal) TerminalPage.install(paths, asset)
+        SpeechScripts.install(paths, asset)
     }
 
     /** Writes the agent's settings the first time; after that they are the user's to change. */

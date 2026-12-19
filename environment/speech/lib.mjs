@@ -64,16 +64,48 @@ export function segments(samples, maxSeconds = 20) {
   return out;
 }
 
-/** Recognizes 16 kHz mono [samples]; returns the pieces with their times in seconds. */
-export function transcribe(recognizer, samples, maxSeconds) {
+/**
+ * Recognizes 16 kHz mono [samples]; returns the pieces with their times in seconds. With [words], each piece
+ * also has its words, each with its own start and end.
+ */
+export function transcribe(recognizer, samples, maxSeconds, { words = false } = {}) {
   return segments(samples, maxSeconds)
     .map(([from, to]) => {
       const stream = recognizer.createStream();
       stream.acceptWaveform({ sampleRate: SAMPLE_RATE, samples: samples.subarray(from, to) });
       recognizer.decode(stream);
-      return { start: from / SAMPLE_RATE, end: to / SAMPLE_RATE, text: recognizer.getResult(stream).text.trim() };
+      const result = recognizer.getResult(stream);
+      const piece = { start: from / SAMPLE_RATE, end: to / SAMPLE_RATE, text: result.text.trim() };
+      if (words) piece.words = wordTimes(result, piece.start, piece.end);
+      return piece;
     })
     .filter((piece) => piece.text);
+}
+
+/**
+ * The words of one recognized piece that starts at [offset] seconds. The model gives a time for every token,
+ * and a token that starts with a space starts a new word. It gives no ends: a word ends just before the next
+ * one, at most 0.3 s after its last token.
+ */
+export function wordTimes(result, offset, pieceEnd) {
+  const words = [];
+  (result.tokens || []).forEach((token, i) => {
+    const time = offset + (result.timestamps?.[i] ?? 0);
+    if (token.startsWith(' ') || words.length === 0) {
+      words.push({ text: token.trim(), start: time, last: time });
+    } else {
+      words[words.length - 1].text += token;
+      words[words.length - 1].last = time;
+    }
+  });
+  const round = (seconds) => Math.round(seconds * 1000) / 1000;
+  return words
+    .map((word, k) => {
+      const next = k + 1 < words.length ? words[k + 1].start - 0.02 : pieceEnd;
+      const end = Math.max(word.last + 0.08, Math.min(word.last + 0.3, next));
+      return { text: word.text, start: round(word.start), end: round(end) };
+    })
+    .filter((word) => word.text);
 }
 
 /** Any audio or video file ffmpeg reads, as 16 kHz mono samples. */

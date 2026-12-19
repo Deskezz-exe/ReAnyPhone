@@ -126,6 +126,37 @@ val checkNativeHelpers = tasks.register("checkNativeHelpers") {
 }
 tasks.named("preBuild") { dependsOn(checkNativeHelpers) }
 
+/**
+ * The speech commands of the Linux environment (environment/speech), packed into the app as assets/speech:
+ * the app writes them into Linux, so that an app update brings their changes without a new environment.
+ */
+abstract class SpeechScriptsTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val scripts: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val folder = outputDirectory.get().asFile.resolve("speech")
+        folder.deleteRecursively()
+        folder.mkdirs()
+        scripts.forEach { it.copyTo(folder.resolve(it.name)) }
+    }
+}
+
+val speechScripts = tasks.register<SpeechScriptsTask>("speechScripts") {
+    scripts.from(rootProject.layout.projectDirectory.files("environment/speech/lib.mjs", "environment/speech/gigaam.mjs", "environment/speech/server.mjs"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(speechScripts, SpeechScriptsTask::outputDirectory)
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

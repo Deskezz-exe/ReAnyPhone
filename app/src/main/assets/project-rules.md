@@ -9,7 +9,8 @@ runs you in it through proot. You are root inside this system, and it is yours: 
 - Speech recognition, with the models the user downloaded on the app's home screen (`ls -d $GIGAAM_MODEL
   $WHISPER_MODEL` shows which are there):
   - Russian and English: `gigaam file.mp4` writes the text with punctuation; `gigaam --srt --segment 6 file`
-    writes subtitles, `--json` pieces with times. It reads any audio or video and is fast.
+    writes subtitles, `--json` pieces with times, `--words` also every word with its own start and end
+    (for word-by-word captions). It reads any audio or video and is fast.
   - Other languages: `whisper-cli -m "$WHISPER_MODEL" -f audio.wav` (add `-osrt` for subtitles). It takes
     16 kHz WAV; convert first with `ffmpeg -i input -ar 16000 -ac 1 -c:a pcm_s16le audio.wav`.
   - If no model is there, ask the user to download one on the app's home screen.

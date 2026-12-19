@@ -7,6 +7,7 @@ import io.github.deskezz_exe.reanyphone.linux.LinuxEnvironment
 import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
 import io.github.deskezz_exe.reanyphone.net.LocalServer
 import io.github.deskezz_exe.reanyphone.setup.PhoneFiles
+import io.github.deskezz_exe.reanyphone.speech.SpeechScripts
 import io.github.deskezz_exe.reanyphone.system.BackgroundJobs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +72,10 @@ class TerminalSessions(
             log.addLast(line)
         }
         try {
-            withContext(Dispatchers.IO) { TerminalPage.install(paths, asset) }
+            withContext(Dispatchers.IO) {
+                TerminalPage.install(paths, asset)
+                SpeechScripts.install(paths, asset)
+            }
             val port = LocalServer.freePort()
             val token = LocalServer.newPassword()
             coroutineScope {

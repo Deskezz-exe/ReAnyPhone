@@ -2,6 +2,7 @@ package io.github.deskezz_exe.reanyphone.speech
 
 import android.util.Log
 import io.github.deskezz_exe.reanyphone.linux.LinuxEnvironment
+import io.github.deskezz_exe.reanyphone.linux.LinuxPaths
 import io.github.deskezz_exe.reanyphone.setup.SpeechEngine
 import io.github.deskezz_exe.reanyphone.setup.SpeechModel
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +30,11 @@ import java.util.UUID
  * speaks and stops as soon as the text is ready, which gives its memory back; loading the model again takes
  * a moment only. A recording that is never sent still frees it after [UNUSED_MS].
  */
-class SpeechServer(private val linux: LinuxEnvironment) {
+class SpeechServer(
+    private val linux: LinuxEnvironment,
+    private val paths: LinuxPaths,
+    private val asset: (String) -> ByteArray,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
     private var server: Running? = null
@@ -67,6 +72,7 @@ class SpeechServer(private val linux: LinuxEnvironment) {
         idle?.cancel()
         server?.let { if (it.model == model && it.process.isActive) return it }
         stopNow()
+        withContext(Dispatchers.IO) { SpeechScripts.install(paths, asset) }
         val port = freePort()
         val log = ArrayDeque<String>()
         val process = scope.launch {

@@ -41,12 +41,12 @@ class ReAnyPhoneApp : Application() {
     val backgroundWork by lazy { BackgroundWork(this) }
     val jobs by lazy { BackgroundJobs(this) }
     val speechModels by lazy { SpeechModels(this, paths, linux, installer, settings, jobs) }
-    val speechServer by lazy { SpeechServer(linux) }
+    val speechServer by lazy { SpeechServer(linux, paths, ::asset) }
     val cleanup by lazy { Cleanup(paths) }
     val appUpdates by lazy { AppUpdates(this, settings, jobs) }
     val agentUpdates by lazy { AgentUpdates(this, paths, linux, jobs) }
     val terminals by lazy {
-        TerminalSessions(this, paths, linux, phoneFiles, jobs, asset = { name -> assets.open(name).use { it.readBytes() } })
+        TerminalSessions(this, paths, linux, phoneFiles, jobs, asset = ::asset)
     }
     val agentServer by lazy {
         AgentServer(
@@ -54,8 +54,11 @@ class ReAnyPhoneApp : Application() {
             linux,
             phoneFiles,
             rules = { assets.open("project-rules.md").bufferedReader().use { it.readText() } },
-            asset = { name -> assets.open(name).use { it.readBytes() } },
+            asset = ::asset,
             onStarted = settings::setStartupMillis,
         )
     }
+
+    /** A file the app brings along, for Linux. */
+    private fun asset(name: String): ByteArray = assets.open(name).use { it.readBytes() }
 }
